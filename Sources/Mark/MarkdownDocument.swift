@@ -23,6 +23,13 @@ final class MarkdownDocument: NSDocument {
     /// Bezugsort für relative Pfade: die Datei selbst, sonst die Importquelle.
     var resourceURL: URL? { fileURL ?? sourceURL }
 
+    /// Ein leeres, unberührtes „Ohne Titel“-Dokument (z. B. nach ⌘T). Wie bei TextEdit
+    /// ersetzt eine danach geöffnete Datei es im selben Fenster bzw. Tab.
+    var isTransient: Bool {
+        fileURL == nil && sourceURL == nil && draftName == nil && !isDocumentEdited
+            && !hasUnautosavedChanges && currentText.isEmpty
+    }
+
     override class var autosavesInPlace: Bool { true }
 
     override var fileURL: URL? {

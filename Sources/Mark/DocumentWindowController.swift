@@ -65,6 +65,17 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
         editor.setText(document.text)
     }
 
+    /// Übernimmt ein anderes Dokument in dieses Fenster (Ersatz eines leeren Tabs).
+    func adopt(_ newDocument: MarkdownDocument, replacing old: MarkdownDocument) {
+        old.removeWindowController(self)
+        newDocument.addWindowController(self)
+        editor.setText(newDocument.text)
+        content.documentURL = newDocument.resourceURL
+        synchronizeWindowTitleWithDocumentName()
+        window?.isDocumentEdited = newDocument.isDocumentEdited
+        old.close()
+    }
+
     func documentURLDidChange(_ url: URL?) {
         content.documentURL = url
     }

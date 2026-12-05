@@ -10,16 +10,55 @@ final class MarkDocumentController: NSDocumentController {
         display displayDocument: Bool,
         completionHandler: @escaping (NSDocument?, Bool, (any Error)?) -> Void
     ) {
+        // Leeren Tab bzw. leeres Fenster wiederverwenden, statt ein neues Fenster zu öffnen.
+        let transient = displayDocument ? transientDocument() : nil
+
         guard let format = ImportFormat(fileExtension: url.pathExtension) else {
-            super.openDocument(withContentsOf: url, display: displayDocument, completionHandler: completionHandler)
+            guard let transient else {
+                super.openDocument(withContentsOf: url, display: displayDocument, completionHandler: completionHandler)
+                return
+            }
+            super.openDocument(withContentsOf: url, display: false) { [weak self] document, alreadyOpen, error in
+                if let document = document as? MarkdownDocument, !alreadyOpen {
+                    self?.show(document, replacing: transient)
+                } else {
+                    document?.showWindows()
+                }
+                completionHandler(document, alreadyOpen, error)
+            }
             return
         }
         do {
-            let document = try importDocument(from: url, format: format, display: displayDocument)
+            let document = try importDocument(from: url, format: format, display: displayDocument && transient == nil)
+            if let transient { show(document, replacing: transient) }
             completionHandler(document, false, nil)
         } catch {
             completionHandler(nil, false, error)
         }
+    }
+
+    /// Das vorderste Dokument, wenn es leer und unberührt ist.
+    private func transientDocument() -> MarkdownDocument? {
+        let front = NSApp.orderedWindows
+            .lazy
+            .compactMap { $0.windowController as? DocumentWindowController }
+            .first?.document as? MarkdownDocument
+        guard let front, front.isTransient, front.windowControllers.count == 1 else { return nil }
+        return front
+    }
+
+    /// Zeigt ein neu geöffnetes Dokument im Fenster des leeren Dokuments, sonst normal.
+    private func show(_ document: MarkdownDocument, replacing transient: MarkdownDocument) {
+        guard transient.isTransient,
+              let controller = transient.windowControllers.first as? DocumentWindowController,
+              document.windowControllers.isEmpty
+        else {
+            if document.windowControllers.isEmpty { document.makeWindowControllers() }
+            document.showWindows()
+            return
+        }
+        controller.adopt(document, replacing: transient)
+        document.showWindows()
     }
 
     @discardableResult
