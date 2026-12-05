@@ -126,6 +126,12 @@ enum MainMenu {
 
     private static func viewMenu() -> NSMenu {
         let menu = NSMenu(title: "Darstellung")
+        for mode in ViewMode.allCases {
+            let entry = item(mode.title, #selector(DocumentWindowController.setViewMode(_:)), "\(mode.rawValue + 1)")
+            entry.tag = mode.rawValue
+            menu.addItem(entry)
+        }
+        menu.addItem(.separator())
         menu.addItem(item("Symbolleiste einblenden", #selector(NSWindow.toggleToolbarShown(_:)), "t", [.command, .option]))
         menu.addItem(item("Symbolleiste anpassen …", #selector(NSWindow.runToolbarCustomizationPalette(_:))))
         return menu

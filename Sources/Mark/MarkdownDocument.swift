@@ -15,6 +15,14 @@ final class MarkdownDocument: NSDocument {
 
     override class var autosavesInPlace: Bool { true }
 
+    override var fileURL: URL? {
+        didSet {
+            for controller in editorWindowControllers {
+                controller.documentURLDidChange(fileURL)
+            }
+        }
+    }
+
     override func makeWindowControllers() {
         addWindowController(DocumentWindowController(document: self))
     }

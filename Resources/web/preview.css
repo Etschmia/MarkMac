@@ -1,0 +1,176 @@
+/* Mark – Vorschau. Farben kommen als --mark-* Variablen aus der Swift-Palette. */
+
+html {
+  background: var(--mark-background);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--mark-background);
+  color: var(--mark-text);
+  font: 16px/1.68 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "kern", "liga";
+}
+
+.markdown-body {
+  max-width: 46em;
+  margin: 0 auto;
+  padding: 2.4em 2.6em 40vh;
+  overflow-wrap: break-word;
+}
+
+::selection { background: var(--mark-selection); }
+
+/* ---- Überschriften ---- */
+h1, h2, h3, h4, h5, h6 {
+  font-family: ui-serif, "New York", Georgia, serif;
+  color: var(--mark-text-strong);
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 1.7em 0 0.6em;
+  letter-spacing: -0.005em;
+}
+h1 { font-size: 2.05em; margin-top: 0.4em; }
+h2 { font-size: 1.55em; padding-bottom: 0.25em; border-bottom: 1px solid var(--mark-border); }
+h3 { font-size: 1.25em; }
+h4 { font-size: 1.07em; }
+h5 { font-size: 0.95em; }
+h6 { font-size: 0.9em; color: var(--mark-muted); }
+.markdown-body > :first-child { margin-top: 0; }
+
+p, ul, ol, blockquote, pre, table, dl, details, figure { margin: 0 0 1.05em; }
+
+/* ---- Links ---- */
+a {
+  color: var(--mark-link);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--mark-link) 35%, transparent);
+}
+a:hover { border-bottom-color: var(--mark-link); }
+
+strong { color: var(--mark-text-strong); font-weight: 650; }
+del { color: var(--mark-muted); }
+mark { background: var(--mark-accent-soft); color: inherit; padding: 0 0.15em; border-radius: 3px; }
+
+/* ---- Listen ---- */
+ul, ol { padding-left: 1.6em; }
+li + li { margin-top: 0.25em; }
+li > ul, li > ol { margin: 0.25em 0 0; }
+li::marker { color: var(--mark-muted); }
+ul:has(> li > input[type="checkbox"]) { list-style: none; padding-left: 0.4em; }
+li > input[type="checkbox"] {
+  margin: 0 0.55em 0 0;
+  vertical-align: -0.1em;
+  accent-color: var(--mark-accent);
+}
+
+/* ---- Zitate ---- */
+blockquote {
+  margin-left: 0;
+  padding: 0.1em 1.1em;
+  border-left: 3px solid var(--mark-accent);
+  color: var(--mark-muted);
+  background: var(--mark-accent-soft);
+  border-radius: 0 6px 6px 0;
+}
+blockquote > :last-child { margin-bottom: 0.5em; }
+blockquote > :first-child { margin-top: 0.5em; }
+
+hr {
+  border: none;
+  height: 1px;
+  background: var(--mark-border);
+  margin: 2.2em 0;
+}
+
+/* ---- Code ---- */
+code, kbd, samp, pre {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.86em;
+}
+:not(pre) > code {
+  background: var(--mark-surface);
+  color: var(--mark-code);
+  padding: 0.12em 0.38em;
+  border-radius: 5px;
+  border: 1px solid var(--mark-border);
+}
+pre {
+  background: var(--mark-surface);
+  border: 1px solid var(--mark-border);
+  border-radius: 8px;
+  padding: 0.95em 1.15em;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+pre code { font-size: 1em; color: var(--mark-text); background: none; padding: 0; }
+kbd {
+  border: 1px solid var(--mark-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0.05em 0.35em;
+  background: var(--mark-surface);
+}
+
+/* ---- Tabellen ---- */
+table {
+  border-collapse: collapse;
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  font-size: 0.95em;
+}
+th, td { border: 1px solid var(--mark-border); padding: 0.42em 0.85em; }
+th { background: var(--mark-surface); color: var(--mark-text-strong); font-weight: 600; text-align: left; }
+tr:nth-child(even) td { background: color-mix(in srgb, var(--mark-surface) 45%, transparent); }
+
+img { max-width: 100%; border-radius: 4px; }
+
+details { border: 1px solid var(--mark-border); border-radius: 8px; padding: 0.5em 1em; }
+summary { cursor: pointer; color: var(--mark-text-strong); }
+
+/* ---- Fußnoten ---- */
+.footnotes {
+  margin-top: 3em;
+  padding-top: 1em;
+  border-top: 1px solid var(--mark-border);
+  font-size: 0.88em;
+  color: var(--mark-muted);
+}
+.footnotes ol { padding-left: 1.3em; }
+sup a, .footnote-backref { border-bottom: none; }
+
+/* ---- Mermaid ---- */
+.mermaid-diagram {
+  margin: 0 0 1.05em;
+  text-align: center;
+  overflow-x: auto;
+}
+.mermaid-diagram svg { max-width: 100%; height: auto; }
+.mermaid-error {
+  border: 1px solid var(--mark-accent);
+  background: var(--mark-accent-soft);
+  color: var(--mark-text);
+  white-space: pre-wrap;
+}
+
+/* ---- Syntax-Highlighting (highlight.js-Klassen) ---- */
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-literal, .hljs-doctag { color: var(--mark-syn-keyword); }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-template-tag, .hljs-template-variable { color: var(--mark-syn-string); }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-variable.constant_ { color: var(--mark-syn-number); }
+.hljs-comment, .hljs-quote, .hljs-meta .hljs-comment { color: var(--mark-syn-comment); font-style: italic; }
+.hljs-title, .hljs-title.function_, .hljs-section, .hljs-name { color: var(--mark-syn-function); }
+.hljs-type, .hljs-title.class_, .hljs-class .hljs-title { color: var(--mark-syn-type); }
+.hljs-attr, .hljs-attribute, .hljs-property, .hljs-params, .hljs-selector-class, .hljs-selector-id, .hljs-meta { color: var(--mark-syn-attribute); }
+.hljs-deletion { color: var(--mark-accent); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 650; }
+
+@media print {
+  .markdown-body { max-width: none; padding: 0; }
+  pre, table, blockquote, img, .mermaid-diagram { break-inside: avoid; }
+}

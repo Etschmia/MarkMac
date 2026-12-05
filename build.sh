@@ -51,9 +51,8 @@ if [[ ! -f Resources/AppIcon.icns ]]; then
 fi
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
-if [[ -d Resources/web ]]; then
-    cp -R Resources/web "$APP/Contents/Resources/web"
-fi
+cp -R Resources/web "$APP/Contents/Resources/web"
+Tools/fetch-vendor.sh "$APP/Contents/Resources/web/vendor"
 
 # ---------------------------------------------------------------------------
 step "Ad-hoc-Signatur"

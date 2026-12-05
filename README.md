@@ -29,6 +29,13 @@ cd MarkMac
 
 Wenn Mark beim Bauen läuft, wird es vorher beendet.
 
+Der erste Build braucht Internet:
+
+- Der Swift Package Manager holt `swift-cmark`, GitHubs Markdown-Parser.
+- `Tools/fetch-vendor.sh` lädt highlight.js und Mermaid in festen Versionen und prüft sie per SHA-256.
+
+Beide werden in `.build/` zwischengespeichert und nicht eingecheckt. Danach arbeitet Mark vollständig offline. Die Vorschau lädt nichts aus dem Netz, nur Bilder mit `http(s)`-Adresse, wenn ein Dokument sie enthält.
+
 **Aktualisieren** auf einem anderen Mac:
 
 ```bash

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Skripte nur aus dem App-Bündel, keine Inline-Skripte oder Event-Handler aus dem Dokument. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src mark: https: http: data:; media-src mark: https: http:; font-src 'self' data:; connect-src 'none'">
+<link rel="stylesheet" href="mark://app/preview.css">
+<style id="mark-palette"></style>
+<base id="mark-base" href="mark://app/">
+<script src="mark://app/preview.js"></script>
+</head>
+<body>
+<main id="content" class="markdown-body"></main>
+</body>
+</html>
