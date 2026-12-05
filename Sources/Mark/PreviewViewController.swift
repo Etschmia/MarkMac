@@ -144,6 +144,7 @@ final class PreviewViewController: NSViewController, WKNavigationDelegate {
         guard let message = body as? [String: Any], let type = message["type"] as? String else { return }
         switch type {
         case "ready":
+            DiagnosticSnapshot.log("Vorschau bereit")
             isReady = true
             sendPalette()
             sendAppearance()
@@ -211,8 +212,10 @@ final class PreviewViewController: NSViewController, WKNavigationDelegate {
         }
     }
 
-    func webView(_ webView: WKWebView, webContentProcessDidTerminate: WKWebView) {
-        // WebKit-Prozess abgestürzt: neu laden und Inhalt erneut senden.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        // WebKit-Prozess beendet (Absturz oder vom System beendet): neu laden; sobald die
+        // Seite „ready" meldet, wird der zuletzt gezeigte Inhalt erneut gesendet.
+        DiagnosticSnapshot.log("Web-Inhaltsprozess beendet, Vorschau wird neu geladen")
         isReady = false
         if let lastSent { pending = (lastSent, nil) }
         webView.load(URLRequest(url: URL(string: "mark://app/preview.html")!))

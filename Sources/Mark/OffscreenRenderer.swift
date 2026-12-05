@@ -69,6 +69,12 @@ final class OffscreenRenderer: NSObject, WKNavigationDelegate {
         loadContinuation = nil
     }
 
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        // Ohne dies wartete ein laufender Export für immer auf das Laden der Seite.
+        loadContinuation?.resume(throwing: CocoaError(.fileWriteUnknown))
+        loadContinuation = nil
+    }
+
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         loadContinuation?.resume(throwing: error)
         loadContinuation = nil

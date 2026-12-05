@@ -9,8 +9,17 @@ import WebKit
 enum DiagnosticSnapshot {
     nonisolated(unsafe) static var messages: [String] = []
     static func log(_ message: String) {
-        guard ProcessInfo.processInfo.environment["MARK_SNAPSHOT_DIR"] != nil else { return }
+        guard let dir = ProcessInfo.processInfo.environment["MARK_SNAPSHOT_DIR"] else { return }
         messages.append(message)
+        // Zusätzlich sofort in eine Spurdatei, falls der Bericht nie geschrieben wird.
+        let url = URL(fileURLWithPath: dir).appendingPathComponent("trace.txt")
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let line = Data("\(Date().timeIntervalSince1970) \(message)\n".utf8)
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile(); handle.write(line); try? handle.close()
+        } else {
+            try? line.write(to: url)
+        }
     }
 
     static func scheduleIfRequested() {
@@ -104,7 +113,19 @@ enum DiagnosticSnapshot {
                     }
                     try? await Task.sleep(for: .milliseconds(600))
                 }
+                // PID des Web-Inhaltsprozesses melden und warten: Ein Test kann ihn von außen
+                // beenden (kill -9), um die Wiederherstellung der Vorschau zu prüfen.
+                if let wait = Double(env["MARK_SNAPSHOT_WEB_PID_WAIT"] ?? "") {
+                    for case let controller as DocumentWindowController in NSApp.windows.map(\.windowController) {
+                        if let pid = controller.content.preview.webView?.value(forKey: "_webProcessIdentifier") {
+                            log("Web-PID \(pid)")
+                        }
+                    }
+                    try? await Task.sleep(for: .seconds(wait))
+                }
+                log("Vorschauen werden aufgenommen")
                 let previewReport = await snapshotPreviews(to: dir)
+                log("Vorschauen aufgenommen")
                 write(to: dir, extra: previewReport)
             }
         }
