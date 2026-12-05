@@ -121,4 +121,10 @@ import Testing
     @Test func strayPlaceholderCharactersDoNotCrash() {
         #expect(md("A \u{E000}7\u{E001} B") == "A 7 B")
     }
+
+    // Befund 3: Tabellendeklaration verschluckte die Tabelle.
+    @Test func tableWithDeclarationLine() {
+        let textile = "table(umsatz).\n|_. Jahr |_. Umsatz |\n| 2025 | 10 |\n\nDanach."
+        #expect(md(textile) == "| Jahr | Umsatz |\n| ---- | ------ |\n| 2025 | 10     |\n\nDanach.")
+    }
 }

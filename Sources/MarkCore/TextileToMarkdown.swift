@@ -132,6 +132,12 @@ public enum TextileToMarkdown {
         }
 
         func block(_ sig: Signature) -> [String] {
+            if sig.tag == "table" {
+                // `table(klasse).` ist nur eine Deklaration; die Zeilen darunter gehören
+                // zur Tabelle und gehen an den Tabellenparser.
+                index += 1
+                return index < lines.count && isTableLine(lines[index]) ? [table()] : []
+            }
             let body = sig.extended ? collectExtended(first: sig.content) : collectUntilBlank(first: sig.content)
             switch sig.tag {
             case let t where t.count == 2 && t.hasPrefix("h"):
@@ -151,12 +157,6 @@ public enum TextileToMarkdown {
             case let t where t.hasPrefix("fn"):
                 let number = String(t.dropFirst(2))
                 return ["[^\(number)]: " + paragraph(body)]
-            case "table":
-                // `table(klasse).` steht allein; die Zeilen folgen.
-                if sig.content.trimmingCharacters(in: .whitespaces).isEmpty {
-                    return []
-                }
-                return [paragraph(body)]
             default:
                 return [paragraph(body)]
             }
