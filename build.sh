@@ -1,0 +1,86 @@
+#!/bin/bash
+# Baut Mark.app, signiert ad hoc, installiert nach /Applications und registriert die App
+# bei Launch Services.
+#
+#   ./build.sh               bauen und installieren
+#   ./build.sh --no-install  nur bauen (Ergebnis: .build/Mark.app)
+#   ./build.sh --open        bauen, installieren und starten
+set -euo pipefail
+cd "$(dirname "$0")"
+
+APP_NAME="Mark"
+BUNDLE_ID="de.brendler.mark"
+INSTALL_DIR="/Applications"
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+
+INSTALL=1
+OPEN=0
+for arg in "$@"; do
+    case "$arg" in
+        --no-install) INSTALL=0 ;;
+        --open) OPEN=1 ;;
+        -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+        *) echo "Unbekannte Option: $arg" >&2; exit 2 ;;
+    esac
+done
+
+step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+
+# ---------------------------------------------------------------------------
+step "Release-Build"
+swift build -c release --product "$APP_NAME"
+BIN_DIR="$(swift build -c release --show-bin-path)"
+
+# ---------------------------------------------------------------------------
+step "App-Bündel zusammensetzen"
+APP=".build/$APP_NAME.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/de.lproj"
+
+cp "$BIN_DIR/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
+
+VERSION="$(tr -d '[:space:]' < VERSION)"
+BUILD_NUMBER="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
+sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" Resources/Info.plist > "$APP/Contents/Info.plist"
+plutil -lint -s "$APP/Contents/Info.plist"
+printf 'APPL????' > "$APP/Contents/PkgInfo"
+
+if [[ ! -f Resources/AppIcon.icns ]]; then
+    swift Tools/make-icon.swift Resources/AppIcon.iconset
+    iconutil -c icns Resources/AppIcon.iconset -o Resources/AppIcon.icns
+fi
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+
+if [[ -d Resources/web ]]; then
+    cp -R Resources/web "$APP/Contents/Resources/web"
+fi
+
+# ---------------------------------------------------------------------------
+step "Ad-hoc-Signatur"
+codesign --force --sign - --timestamp=none "$APP"
+codesign --verify --strict "$APP"
+
+if [[ $INSTALL -eq 0 ]]; then
+    step "Fertig: $APP"
+    exit 0
+fi
+
+# ---------------------------------------------------------------------------
+step "Installation nach $INSTALL_DIR"
+if pgrep -x "$APP_NAME" >/dev/null; then
+    echo "Laufendes $APP_NAME wird beendet …"
+    osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
+    for _ in {1..50}; do pgrep -x "$APP_NAME" >/dev/null || break; sleep 0.1; done
+fi
+TARGET="$INSTALL_DIR/$APP_NAME.app"
+rm -rf "$TARGET"
+ditto "$APP" "$TARGET"
+
+step "Bei Launch Services registrieren"
+"$LSREGISTER" -f -R -trusted "$TARGET"
+
+step "Fertig: $TARGET (Version $VERSION, Build $BUILD_NUMBER)"
+
+if [[ $OPEN -eq 1 ]]; then
+    open "$TARGET"
+fi

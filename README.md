@@ -1,0 +1,59 @@
+# Mark
+
+Ein schlanker, nativer Markdown-Editor für macOS mit Live-Vorschau.
+Mark ist in Swift geschrieben (AppKit) und läuft vollständig offline.
+
+## Voraussetzungen
+
+- Mac mit Apple Silicon, macOS 26 oder neuer
+- Command Line Tools für Xcode (Xcode selbst wird nicht gebraucht):
+
+  ```bash
+  xcode-select --install
+  ```
+
+## Bauen und installieren
+
+```bash
+git clone git@github.com:Etschmia/MarkMac.git
+cd MarkMac
+./build.sh
+```
+
+`build.sh` macht Folgendes:
+
+1. Release-Build mit dem Swift Package Manager.
+2. Setzt `Mark.app` von Hand zusammen: Binary, `Info.plist`, Icon und Ressourcen.
+3. Signiert ad hoc (`codesign --sign -`). Es ist kein Developer-Account nötig.
+4. Kopiert die App nach `/Applications` und registriert sie bei Launch Services. Der Finder kennt die Dateitypen damit sofort.
+
+Wenn Mark beim Bauen läuft, wird es vorher beendet.
+
+**Aktualisieren** auf einem anderen Mac:
+
+```bash
+git pull && ./build.sh
+```
+
+Weitere Optionen: `./build.sh --open` startet die App nach der Installation.
+`./build.sh --no-install` baut nur nach `.build/Mark.app`.
+
+## Tests
+
+```bash
+swift test
+```
+
+## Finder-Integration
+
+- **Markdown** (`.md`, `.markdown`): Mark öffnet und speichert die Datei normal.
+- **HTML** (`.html`, `.htm`) und **Textile** (`.textile`): Mark konvertiert die Datei nach Markdown und öffnet sie als neues, ungespeichertes Dokument. Das Original bleibt unverändert.
+  Diese Typen erscheinen nur unter „Öffnen mit". Mark macht sich nicht ungefragt zum Standardprogramm für HTML.
+
+Mark als Standard für alle `.md`-Dateien festlegen: im Finder eine `.md`-Datei auswählen, ⌘I drücken, unter „Öffnen mit" Mark wählen und „Alle ändern …" klicken.
+
+## Deinstallieren
+
+```bash
+rm -rf /Applications/Mark.app
+```
