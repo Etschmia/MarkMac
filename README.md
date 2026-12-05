@@ -75,6 +75,7 @@ Mark als Standard für alle `.md`-Dateien festlegen: im Finder eine `.md`-Datei 
 | HTML/Textile importieren | ⇧⌘I |
 | Als HTML exportieren | ⇧⌘E |
 | Vergrößern / Verkleinern / Originalgröße | ⌘+ / ⌘− / ⌘0 |
+| Statusleiste aus-/einblenden | ⌘/ |
 | Einstellungen | ⌘, |
 | Markdown-Kurzreferenz | ⇧⌘? |
 
@@ -84,6 +85,8 @@ Steht beim Einfügen eines Links eine Adresse in der Zwischenablage, verwendet M
 
 - **Erscheinungsbild:** Mark folgt dem System (Hell/Dunkel). Unter „Darstellung › Erscheinungsbild" oder in den Einstellungen lässt sich das für Mark fest einstellen.
 - **Zoom:** Editor und Vorschau haben jeweils eine eigene Größe. ⌘+, ⌘− und ⌘0 wirken auf den Bereich, in dem du gerade arbeitest. Auf dem Trackpad geht es auch mit zwei Fingern. Mark merkt sich beide Werte.
+- **Statusleiste:** Unter Editor und Vorschau sitzt je eine schmale Leiste mit Zoom-Regler. Ein Klick auf die Prozentzahl öffnet die gängigen Zoomstufen. „Darstellung › Statusleiste ausblenden" (⌘/) blendet beide Leisten aus.
+- **Tabs:** Eine Datei, die du in einem leeren, unberührten Tab oder Fenster öffnest, ersetzt dieses Dokument, wie in TextEdit. Sonst bekommt sie ein eigenes Fenster bzw. einen eigenen Tab.
 
 ## Deinstallieren
 

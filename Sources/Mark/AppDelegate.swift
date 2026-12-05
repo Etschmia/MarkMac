@@ -28,6 +28,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         SettingsWindowController.shared.show()
     }
 
+    @objc func toggleStatusBar(_ sender: Any?) {
+        StatusBarSetting.isVisible.toggle()
+    }
+
     @objc func setAppearanceSetting(_ sender: Any?) {
         guard let item = sender as? NSMenuItem, let setting = AppearanceSetting(rawValue: item.tag) else { return }
         Preferences.shared.appearance = setting
@@ -49,6 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(setAppearanceSetting(_:)) {
             item.state = item.tag == Preferences.shared.appearance.rawValue ? .on : .off
+        }
+        if item.action == #selector(toggleStatusBar(_:)) {
+            item.title = StatusBarSetting.isVisible ? "Statusleiste ausblenden" : "Statusleiste einblenden"
         }
         return true
     }

@@ -56,11 +56,11 @@ final class DocumentContentController: NSSplitViewController {
         splitView.isVertical = true
         splitView.dividerStyle = .thin
 
-        editorItem = NSSplitViewItem(viewController: editor)
+        editorItem = NSSplitViewItem(viewController: PaneContainerViewController(content: editor, pane: .editor))
         editorItem.minimumThickness = 260
         editorItem.canCollapse = true
         editorItem.holdingPriority = .defaultLow + 1
-        previewItem = NSSplitViewItem(viewController: preview)
+        previewItem = NSSplitViewItem(viewController: PaneContainerViewController(content: preview, pane: .preview))
         previewItem.minimumThickness = 260
         previewItem.canCollapse = true
         addSplitViewItem(editorItem)

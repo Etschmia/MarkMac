@@ -79,8 +79,11 @@ flowchart LR
 | Nur Editor / Geteilt / Nur Vorschau | ⌘1 / ⌘2 / ⌘3 |
 | Vergrößern / Verkleinern    | ⌘+ / ⌘−    |
 | Originalgröße               | ⌘0         |
+| Statusleiste aus/ein        | ⌘/         |
 | Als HTML exportieren        | ⇧⌘E        |
 | HTML oder Textile importieren | ⇧⌘I      |
 
 Der Zoom gilt für den Bereich, in dem du gerade arbeitest – Editor und Vorschau haben
-jeweils ihre eigene Größe. Auf dem Trackpad zoomst du mit zwei Fingern.
+jeweils ihre eigene Größe. Ohne Trackpad hilft der Regler in der Statusleiste unter
+jedem Bereich; ein Klick auf die Prozentzahl zeigt die Zoomstufen. Auf dem Trackpad
+zoomst du mit zwei Fingern.

@@ -177,6 +177,7 @@ enum MainMenu {
         }
         menu.addItem(submenuItem(appearance))
         menu.addItem(.separator())
+        menu.addItem(item("Statusleiste ausblenden", #selector(AppDelegate.toggleStatusBar(_:)), "/"))
         menu.addItem(item("Symbolleiste einblenden", #selector(NSWindow.toggleToolbarShown(_:)), "t", [.command, .option]))
         menu.addItem(item("Symbolleiste anpassen …", #selector(NSWindow.runToolbarCustomizationPalette(_:))))
         return menu
