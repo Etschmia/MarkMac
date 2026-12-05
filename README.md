@@ -48,8 +48,10 @@ Weitere Optionen: `./build.sh --open` startet die App nach der Installation.
 ## Tests
 
 ```bash
-swift test
+./test.sh
 ```
+
+`test.sh` ruft `swift test` auf und übergibt den Pfad zum Makro-Plugin von Swift Testing. Ohne Xcode findet SwiftPM dieses Plugin sonst nur sporadisch. Weitere Argumente reicht das Skript durch, zum Beispiel `./test.sh --filter Textile`.
 
 ## Finder-Integration
 
