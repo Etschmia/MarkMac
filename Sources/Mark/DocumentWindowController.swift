@@ -22,7 +22,7 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
         window.delegate = self
 
         editor.setText(document.text)
-        content.documentURL = document.fileURL
+        content.documentURL = document.resourceURL
         window.contentViewController = content
         // Erst nach dem View Controller setzen, sonst überschreibt dessen Größe den gemerkten Rahmen.
         // Der Split-View-Controller würde das Fenster sonst auf seine Mindestgröße schrumpfen.

@@ -26,7 +26,9 @@ final class MarkDocumentController: NSDocumentController {
     func importDocument(from url: URL, format: ImportFormat, display: Bool) throws -> MarkdownDocument {
         let data = try Data(contentsOf: url)
         let markdown = Importer.markdown(from: data, format: format)
-        let document = try makeDraft(text: markdown, name: ImportFormat.draftName(for: url), markEdited: true, display: display)
+        let document = try makeDraft(
+            text: markdown, name: ImportFormat.draftName(for: url), source: url, markEdited: true, display: display
+        )
         noteNewRecentDocumentURL(url)
         return document
     }
@@ -34,12 +36,15 @@ final class MarkDocumentController: NSDocumentController {
     /// Neues, ungesichertes Dokument mit vorgegebenem Text und Namen.
     /// `markEdited`: als geändert markieren, damit Autosave einen Entwurf anlegt
     /// und beim Schließen nachgefragt wird.
-    private func makeDraft(text: String, name: String, markEdited: Bool, display: Bool) throws -> MarkdownDocument {
+    private func makeDraft(
+        text: String, name: String, source: URL? = nil, markEdited: Bool, display: Bool
+    ) throws -> MarkdownDocument {
         guard let document = try makeUntitledDocument(ofType: MarkdownDocument.markdownType) as? MarkdownDocument else {
             throw CocoaError(.fileReadUnknown)
         }
         document.text = text
         document.draftName = name
+        document.sourceURL = source
         addDocument(document)
         if markEdited { document.updateChangeCount(.changeDone) }
         if display {

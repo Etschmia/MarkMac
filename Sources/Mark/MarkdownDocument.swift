@@ -14,13 +14,39 @@ final class MarkdownDocument: NSDocument {
     /// Vorgeschlagener Name für importierte, noch ungespeicherte Dokumente.
     var draftName: String?
 
+    /// Herkunft eines importierten Entwurfs (HTML/Textile). Bis zum ersten Sichern lösen
+    /// Vorschau, Export und Druck relative Bilder und Links von dort aus auf.
+    var sourceURL: URL? {
+        didSet { notifyResourceURLChange() }
+    }
+
+    /// Bezugsort für relative Pfade: die Datei selbst, sonst die Importquelle.
+    var resourceURL: URL? { fileURL ?? sourceURL }
+
     override class var autosavesInPlace: Bool { true }
 
     override var fileURL: URL? {
-        didSet {
-            for controller in editorWindowControllers {
-                controller.documentURLDidChange(fileURL)
-            }
+        didSet { notifyResourceURLChange() }
+    }
+
+    private func notifyResourceURLChange() {
+        for controller in editorWindowControllers {
+            controller.documentURLDidChange(resourceURL)
+        }
+    }
+
+    // Die Importquelle auch über einen Neustart hinweg behalten (wiederhergestellte Entwürfe).
+    private static let sourceURLKey = "MarkSourceURL"
+
+    override func encodeRestorableState(with coder: NSCoder) {
+        super.encodeRestorableState(with: coder)
+        if fileURL == nil, let sourceURL { coder.encode(sourceURL as NSURL, forKey: Self.sourceURLKey) }
+    }
+
+    override func restoreState(with coder: NSCoder) {
+        super.restoreState(with: coder)
+        if sourceURL == nil, let url = coder.decodeObject(of: NSURL.self, forKey: Self.sourceURLKey) {
+            sourceURL = url as URL
         }
     }
 
@@ -74,7 +100,7 @@ final class MarkdownDocument: NSDocument {
         panel.prompt = "Exportieren"
         panel.allowedContentTypes = [.html]
         panel.nameFieldStringValue = baseName + ".html"
-        panel.directoryURL = fileURL?.deletingLastPathComponent()
+        panel.directoryURL = resourceURL?.deletingLastPathComponent()
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
         let markdown = currentText
@@ -95,7 +121,7 @@ final class MarkdownDocument: NSDocument {
         let renderer = OffscreenRenderer()
         activeRenderer = renderer
         defer { activeRenderer = nil }
-        let body = try await renderer.render(markdown: markdown, documentURL: fileURL)
+        let body = try await renderer.render(markdown: markdown, documentURL: resourceURL)
         let title = HTMLExporter.title(fromMarkdown: markdown, fallback: baseName)
         let html = HTMLExporter.document(title: title, body: body, stylesheet: OffscreenRenderer.stylesheet())
         try html.write(to: url, atomically: true, encoding: .utf8)
@@ -111,7 +137,7 @@ final class MarkdownDocument: NSDocument {
             let renderer = OffscreenRenderer()
             activeRenderer = renderer
             do {
-                _ = try await renderer.render(markdown: markdown, documentURL: fileURL)
+                _ = try await renderer.render(markdown: markdown, documentURL: resourceURL)
             } catch {
                 activeRenderer = nil
                 presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil)
