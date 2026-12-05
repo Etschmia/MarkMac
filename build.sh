@@ -52,6 +52,7 @@ fi
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 cp -R Resources/web "$APP/Contents/Resources/web"
+cp Resources/Kurzreferenz.md "$APP/Contents/Resources/Kurzreferenz.md"
 Tools/fetch-vendor.sh "$APP/Contents/Resources/web/vendor"
 
 # ---------------------------------------------------------------------------

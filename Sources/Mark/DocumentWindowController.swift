@@ -25,7 +25,21 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
         content.documentURL = document.fileURL
         window.contentViewController = content
         // Erst nach dem View Controller setzen, sonst überschreibt dessen Größe den gemerkten Rahmen.
-        window.setFrameAutosaveName("MarkDocumentWindow")
+        // Der Split-View-Controller würde das Fenster sonst auf seine Mindestgröße schrumpfen.
+        window.setContentSize(NSSize(width: 1100, height: 760))
+        // Nur ein Fenster kann den Namen belegen; weitere übernehmen den gemerkten Rahmen
+        // (AppKit versetzt sie dann treppenartig).
+        if !window.setFrameAutosaveName(Self.frameName) {
+            window.setFrame(from: Self.frameName)
+            // Treppenartig unter das vorderste Dokumentfenster setzen.
+            if let other = NSApp.orderedWindows.first(where: { $0.windowController is DocumentWindowController }) {
+                let topLeft = NSPoint(x: other.frame.minX + 26, y: other.frame.maxY - 26)
+                window.setFrameTopLeftPoint(topLeft)
+                if let screen = other.screen {
+                    window.setFrame(window.constrainFrameRect(window.frame, to: screen), display: false)
+                }
+            }
+        }
 
         let toolbar = NSToolbar(identifier: "MarkDocumentToolbar.v2")
         toolbar.delegate = self
@@ -41,6 +55,8 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) wird nicht verwendet") }
+
+    private static let frameName = "MarkDocumentWindow"
 
     var editorText: String { editor.text }
 
@@ -77,9 +93,52 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
         editor.textView.applyFormat(sender)
     }
 
+    // MARK: Zoom
+
+    private enum Pane { case editor, preview }
+
+    /// Der Bereich, auf den ⌘+ / ⌘− / ⌘0 wirken: der sichtbare bzw. fokussierte.
+    private var zoomPane: Pane {
+        switch content.mode {
+        case .editor: return .editor
+        case .preview: return .preview
+        case .split:
+            if let responder = window?.firstResponder as? NSView, let web = content.preview.webView,
+               responder.isDescendant(of: web) {
+                return .preview
+            }
+            return .editor
+        }
+    }
+
+    private var paneZoom: Double {
+        get { zoomPane == .editor ? Preferences.shared.editorZoom : Preferences.shared.previewZoom }
+        set {
+            if zoomPane == .editor { Preferences.shared.editorZoom = newValue }
+            else { Preferences.shared.previewZoom = newValue }
+        }
+    }
+
+    @objc func zoomInPane(_ sender: Any?) { paneZoom = ZoomLevel.larger(than: paneZoom) }
+    @objc func zoomOutPane(_ sender: Any?) { paneZoom = ZoomLevel.smaller(than: paneZoom) }
+    @objc func resetPaneZoom(_ sender: Any?) { paneZoom = 1 }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        if item.action == #selector(setViewMode(_:)) {
+        let paneName = zoomPane == .editor ? "Editor" : "Vorschau"
+        switch item.action {
+        case #selector(setViewMode(_:)):
             item.state = item.tag == content.mode.rawValue ? .on : .off
+        case #selector(zoomInPane(_:)):
+            item.title = "\(paneName) vergrößern"
+            return paneZoom < ZoomLevel.range.upperBound - 0.001
+        case #selector(zoomOutPane(_:)):
+            item.title = "\(paneName) verkleinern"
+            return paneZoom > ZoomLevel.range.lowerBound + 0.001
+        case #selector(resetPaneZoom(_:)):
+            item.title = "\(paneName): Originalgröße (\(ZoomLevel.percent(paneZoom)))"
+            return abs(paneZoom - 1) > 0.001
+        default:
+            break
         }
         return true
     }

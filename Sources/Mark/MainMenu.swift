@@ -27,6 +27,8 @@ enum MainMenu {
         let menu = NSMenu(title: name)
         menu.addItem(item("Über \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
         menu.addItem(.separator())
+        menu.addItem(item("Einstellungen …", #selector(AppDelegate.showSettings(_:)), ","))
+        menu.addItem(.separator())
         let services = NSMenu(title: "Dienste")
         NSApp.servicesMenu = services
         let servicesItem = NSMenuItem(title: "Dienste", action: nil, keyEquivalent: "")
@@ -158,6 +160,23 @@ enum MainMenu {
             menu.addItem(entry)
         }
         menu.addItem(.separator())
+        menu.addItem(item("Vergrößern", #selector(DocumentWindowController.zoomInPane(_:)), "+"))
+        // ⌘= für Tastaturen, auf denen „+" nur mit Umschalttaste erreichbar ist.
+        let zoomInAlt = item("Vergrößern", #selector(DocumentWindowController.zoomInPane(_:)), "=")
+        zoomInAlt.isHidden = true
+        zoomInAlt.allowsKeyEquivalentWhenHidden = true
+        menu.addItem(zoomInAlt)
+        menu.addItem(item("Verkleinern", #selector(DocumentWindowController.zoomOutPane(_:)), "-"))
+        menu.addItem(item("Originalgröße", #selector(DocumentWindowController.resetPaneZoom(_:)), "0"))
+        menu.addItem(.separator())
+        let appearance = NSMenu(title: "Erscheinungsbild")
+        for setting in AppearanceSetting.allCases {
+            let entry = item(setting.title, #selector(AppDelegate.setAppearanceSetting(_:)))
+            entry.tag = setting.rawValue
+            appearance.addItem(entry)
+        }
+        menu.addItem(submenuItem(appearance))
+        menu.addItem(.separator())
         menu.addItem(item("Symbolleiste einblenden", #selector(NSWindow.toggleToolbarShown(_:)), "t", [.command, .option]))
         menu.addItem(item("Symbolleiste anpassen …", #selector(NSWindow.runToolbarCustomizationPalette(_:))))
         return menu
@@ -174,7 +193,9 @@ enum MainMenu {
 
     private static func helpMenu() -> NSMenu {
         let menu = NSMenu(title: "Hilfe")
-        menu.addItem(item("\(appName)-Hilfe", #selector(NSApplication.showHelp(_:)), "?"))
+        menu.addItem(item("Markdown-Kurzreferenz", #selector(AppDelegate.showQuickReference(_:)), "?"))
+        menu.addItem(.separator())
+        menu.addItem(item("\(appName) auf GitHub", #selector(AppDelegate.openProjectPage(_:))))
         return menu
     }
 

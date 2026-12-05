@@ -79,6 +79,31 @@ enum DiagnosticSnapshot {
                     }
                     try? await Task.sleep(for: .milliseconds(600))
                 }
+                // Menübefehle auslösen: „zoomInPane:,setAppearanceSetting:#2" (Selektor[#Tag]).
+                // Optional mit Fokus: „@preview" bzw. „@editor" als eigener Eintrag.
+                if let actions = env["MARK_SNAPSHOT_ACTIONS"] {
+                    for entry in actions.split(separator: ",").map(String.init) {
+                        for case let controller as DocumentWindowController in NSApp.windows.map(\.windowController) {
+                            if entry == "@preview", let web = controller.content.preview.webView {
+                                controller.window?.makeFirstResponder(web)
+                                continue
+                            }
+                            if entry == "@editor" {
+                                controller.window?.makeFirstResponder(controller.editor.textView)
+                                continue
+                            }
+                            let parts = entry.split(separator: "#")
+                            let selector = NSSelectorFromString(String(parts[0]))
+                            let item = NSMenuItem(title: "", action: selector, keyEquivalent: "")
+                            item.tag = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
+                            let target: AnyObject? = controller.responds(to: selector) ? controller : NSApp.delegate
+                            let ok = NSApp.sendAction(selector, to: target, from: item)
+                            log("Aktion \(entry): \(ok ? "ausgeführt" : "nicht ausgeführt")")
+                        }
+                        try? await Task.sleep(for: .milliseconds(150))
+                    }
+                    try? await Task.sleep(for: .milliseconds(600))
+                }
                 let previewReport = await snapshotPreviews(to: dir)
                 write(to: dir, extra: previewReport)
             }
@@ -114,6 +139,7 @@ enum DiagnosticSnapshot {
             let info = (try? await web.callAsyncJavaScript(probe, contentWorld: .page)) as? String ?? "?"
             let sv = controller.editor.scrollView
             report += "  Geometrie: contentLayoutRect=\(window.contentLayoutRect) editorInsets=\(sv.contentInsets.top) clipBounds=\(sv.contentView.bounds) editorFrameInWindow=\(sv.convert(sv.bounds, to: nil)) webFrameInWindow=\(web.convert(web.bounds, to: nil)) previewSafeTop=\(controller.content.preview.view.safeAreaInsets.top)\n"
+            report += "  Zoom: editorFont=\(controller.editor.highlighter.fonts.regular.pointSize) editorTopLine=\(String(format: "%.2f", controller.editor.topLine())) pageZoom=\(web.pageZoom) appearance=\(NSApp.effectiveAppearance.name.rawValue)\n"
             report += "- \(window.title): Editor oben Zeile \(String(format: "%.2f", controller.editor.topLine())) | \(info)\n"
             if let image = try? await web.takeSnapshot(configuration: nil),
                let tiff = image.tiffRepresentation,

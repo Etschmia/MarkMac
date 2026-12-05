@@ -73,8 +73,17 @@ Mark als Standard für alle `.md`-Dateien festlegen: im Finder eine `.md`-Datei 
 | Zitat | ⌘' |
 | Aufzählung, nummerierte Liste, Checkliste | ⇧⌘7, ⇧⌘9, ⇧⌘L |
 | HTML/Textile importieren | ⇧⌘I |
+| Als HTML exportieren | ⇧⌘E |
+| Vergrößern / Verkleinern / Originalgröße | ⌘+ / ⌘− / ⌘0 |
+| Einstellungen | ⌘, |
+| Markdown-Kurzreferenz | ⇧⌘? |
 
 Steht beim Einfügen eines Links eine Adresse in der Zwischenablage, verwendet Mark sie als Ziel.
+
+## Darstellung und Zoom
+
+- **Erscheinungsbild:** Mark folgt dem System (Hell/Dunkel). Unter „Darstellung › Erscheinungsbild" oder in den Einstellungen lässt sich das für Mark fest einstellen.
+- **Zoom:** Editor und Vorschau haben jeweils eine eigene Größe. ⌘+, ⌘− und ⌘0 wirken auf den Bereich, in dem du gerade arbeitest. Auf dem Trackpad geht es auch mit zwei Fingern. Mark merkt sich beide Werte.
 
 ## Deinstallieren
 

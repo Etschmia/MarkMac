@@ -227,7 +227,28 @@
     });
   }, { passive: true });
 
-  window.addEventListener("resize", () => { anchors = null; });
+  // Beim Zoomen (pageZoom) die oberste Zeile festhalten und danach wiederherstellen.
+  let heldLine = null;
+  let heldTimer = 0;
+
+  function holdLine() {
+    if (heldLine === null) heldLine = lineAtTop();
+    programmaticScrollUntil = performance.now() + 400;
+    clearTimeout(heldTimer);
+    heldTimer = setTimeout(() => { heldLine = null; }, 400);
+  }
+
+  function restoreLine() {
+    if (heldLine === null) return;
+    anchors = null;
+    scrollToLine(heldLine);
+    programmaticScrollUntil = performance.now() + 400;
+  }
+
+  window.addEventListener("resize", () => {
+    anchors = null;
+    restoreLine();
+  });
 
   // ---------------------------------------------------------------------------
   // Links: Sprungmarken innerhalb der Seite selbst behandeln, Rest an Swift.
@@ -288,6 +309,8 @@
 
     scrollToLine(line) { scrollToLine(line); },
     lineAtTop() { return lineAtTop(); },
+    holdLine() { holdLine(); },
+    restoreLine() { restoreLine(); },
 
     /** Gerenderter Inhalt für den HTML-Export (mit eingefärbtem Code und Diagrammen als SVG). */
     renderedHTML() { return content().innerHTML; },

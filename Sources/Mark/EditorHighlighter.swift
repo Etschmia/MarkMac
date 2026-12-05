@@ -33,6 +33,27 @@ final class EditorHighlighter: NSObject, NSTextStorageDelegate {
         apply(storage, range: NSRange(location: 0, length: storage.length))
     }
 
+    /// Nach einem Zoom: nur die Schriften austauschen, ohne neu zu analysieren.
+    func rescale(_ storage: NSTextStorage, from old: Theme.EditorFonts) {
+        isApplying = true
+        defer { isApplying = false }
+        let full = NSRange(location: 0, length: storage.length)
+        storage.beginEditing()
+        storage.enumerateAttribute(.font, in: full) { value, range, _ in
+            let font = value as? NSFont
+            let replacement: NSFont
+            switch font {
+            case old.bold?: replacement = fonts.bold
+            case old.italic?: replacement = fonts.italic
+            case old.boldItalic?: replacement = fonts.boldItalic
+            default: replacement = fonts.regular
+            }
+            storage.addAttribute(.font, value: replacement, range: range)
+        }
+        storage.addAttribute(.paragraphStyle, value: paragraphStyle, range: full)
+        storage.endEditing()
+    }
+
     func textStorage(
         _ textStorage: NSTextStorage,
         didProcessEditing editedMask: NSTextStorageEditActions,

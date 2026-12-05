@@ -26,21 +26,35 @@ final class MarkDocumentController: NSDocumentController {
     func importDocument(from url: URL, format: ImportFormat, display: Bool) throws -> MarkdownDocument {
         let data = try Data(contentsOf: url)
         let markdown = Importer.markdown(from: data, format: format)
+        let document = try makeDraft(text: markdown, name: ImportFormat.draftName(for: url), markEdited: true, display: display)
+        noteNewRecentDocumentURL(url)
+        return document
+    }
+
+    /// Neues, ungesichertes Dokument mit vorgegebenem Text und Namen.
+    /// `markEdited`: als geändert markieren, damit Autosave einen Entwurf anlegt
+    /// und beim Schließen nachgefragt wird.
+    private func makeDraft(text: String, name: String, markEdited: Bool, display: Bool) throws -> MarkdownDocument {
         guard let document = try makeUntitledDocument(ofType: MarkdownDocument.markdownType) as? MarkdownDocument else {
             throw CocoaError(.fileReadUnknown)
         }
-        document.text = markdown
-        document.draftName = ImportFormat.draftName(for: url)
+        document.text = text
+        document.draftName = name
         addDocument(document)
-        // Ungespeicherte Änderung markieren, damit Autosave einen Entwurf anlegt
-        // und beim Schließen nachgefragt wird.
-        document.updateChangeCount(.changeDone)
+        if markEdited { document.updateChangeCount(.changeDone) }
         if display {
             document.makeWindowControllers()
             document.showWindows()
         }
-        noteNewRecentDocumentURL(url)
         return document
+    }
+
+    func openDraft(text: String, name: String, markEdited: Bool) {
+        do {
+            _ = try makeDraft(text: text, name: name, markEdited: markEdited, display: true)
+        } catch {
+            presentError(error)
+        }
     }
 
     /// „Ablage › Importieren…": HTML oder Textile wählen und konvertiert öffnen.

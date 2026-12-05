@@ -9,7 +9,9 @@ final class PreviewViewController: NSViewController, WKNavigationDelegate {
     private var isReady = false
     private var pending: (html: MarkdownRenderer.Output, line: Double?)?
     private var lastSent: MarkdownRenderer.Output?
-    private var appearanceObservation: NSKeyValueObservation?
+    /// Zoomfaktor der Vorschau (1 = 100 %), umgesetzt über `pageZoom`.
+    private(set) var zoom: Double = Preferences.shared.previewZoom
+    private var pinchStartZoom: Double = 1
 
     /// Meldet die oberste sichtbare Zeile, wenn der Nutzer in der Vorschau scrollt.
     var onScroll: ((Double) -> Void)?
@@ -26,6 +28,45 @@ final class PreviewViewController: NSViewController, WKNavigationDelegate {
         container.onAppearanceChange = { [weak self] in self?.appearanceDidChange() }
         view = container
         appearanceDidChange()
+        container.addGestureRecognizer(NSMagnificationGestureRecognizer(target: self, action: #selector(pinch(_:))))
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(zoomPreferenceDidChange),
+            name: Preferences.previewZoomDidChange, object: nil
+        )
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    // MARK: Zoom
+
+    /// Seitenzoom ändern; die oberste sichtbare Zeile bleibt stehen.
+    func applyZoom(_ value: Double) {
+        let value = ZoomLevel.clamp(value)
+        guard abs(value - zoom) > 0.0005 else { return }
+        zoom = value
+        guard let webView else { return }
+        if isReady { webView.callAsyncJavaScript("Mark.holdLine()", in: nil, in: .page) }
+        webView.pageZoom = value
+        if isReady { webView.callAsyncJavaScript("Mark.restoreLine()", in: nil, in: .page) }
+    }
+
+    @objc private func zoomPreferenceDidChange() {
+        applyZoom(Preferences.shared.previewZoom)
+    }
+
+    @objc private func pinch(_ gesture: NSMagnificationGestureRecognizer) {
+        switch gesture.state {
+        case .began:
+            pinchStartZoom = zoom
+        case .changed:
+            applyZoom(pinchStartZoom * (1 + gesture.magnification))
+        case .ended, .cancelled:
+            Preferences.shared.previewZoom = zoom
+        default:
+            break
+        }
     }
 
     private func appearanceDidChange() {
@@ -51,6 +92,8 @@ final class PreviewViewController: NSViewController, WKNavigationDelegate {
         web.underPageBackgroundColor = Theme.color(.background)
         web.allowsBackForwardNavigationGestures = false
         web.allowsLinkPreview = true
+        web.allowsMagnification = false
+        web.pageZoom = zoom
         view.addSubview(web)
         // Unterhalb der Symbolleiste beginnen, damit nichts verdeckt wird.
         NSLayoutConstraint.activate([

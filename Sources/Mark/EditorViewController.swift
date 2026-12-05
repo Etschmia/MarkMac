@@ -15,6 +15,9 @@ final class EditorViewController: NSViewController, NSTextViewDelegate {
     private var pendingText: String?
     private var lineIndex: LineIndex?
     private var programmaticScrollUntil: Date = .distantPast
+    /// Zoomfaktor des Editors (1 = 100 %).
+    private(set) var zoom: Double = Preferences.shared.editorZoom
+    private var pinchStartZoom: Double = 1
 
     // MARK: Lebenszyklus
 
@@ -27,6 +30,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate {
         container.widthTracksTextView = true
         layoutManager.addTextContainer(container)
 
+        highlighter.fonts = Theme.EditorFonts(size: Self.fontSize(for: zoom))
         let tv = MarkTextView(frame: NSRect(x: 0, y: 0, width: 1100, height: 760), textContainer: container)
         textView = tv
         storage.delegate = highlighter
@@ -72,6 +76,12 @@ final class EditorViewController: NSViewController, NSTextViewDelegate {
         )
 
         view = scrollView
+
+        scrollView.addGestureRecognizer(NSMagnificationGestureRecognizer(target: self, action: #selector(pinch(_:))))
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(zoomPreferenceDidChange),
+            name: Preferences.editorZoomDidChange, object: nil
+        )
 
         if let pendingText {
             replaceAllText(pendingText)
@@ -125,6 +135,45 @@ final class EditorViewController: NSViewController, NSTextViewDelegate {
         let index = LineIndex(textView.string)
         lineIndex = index
         return index
+    }
+
+    // MARK: Zoom
+
+    /// Schriftgröße für einen Zoomfaktor, auf Viertelpunkte gerundet.
+    static func fontSize(for zoom: Double) -> CGFloat {
+        (Theme.baseEditorFontSize * CGFloat(zoom) * 4).rounded() / 4
+    }
+
+    /// Schriftgröße ändern; die oberste sichtbare Zeile bleibt stehen.
+    func applyZoom(_ value: Double) {
+        let value = ZoomLevel.clamp(value)
+        guard isViewLoaded else { zoom = value; return }
+        let size = Self.fontSize(for: value)
+        zoom = value
+        guard size != highlighter.fonts.regular.pointSize else { return }
+        let line = topLine()
+        let old = highlighter.fonts
+        highlighter.fonts = Theme.EditorFonts(size: size)
+        highlighter.rescale(textView.textStorage!, from: old)
+        textView.typingAttributes = highlighter.baseAttributes
+        scroll(toLine: line)
+    }
+
+    @objc private func zoomPreferenceDidChange() {
+        applyZoom(Preferences.shared.editorZoom)
+    }
+
+    @objc private func pinch(_ gesture: NSMagnificationGestureRecognizer) {
+        switch gesture.state {
+        case .began:
+            pinchStartZoom = zoom
+        case .changed:
+            applyZoom(pinchStartZoom * (1 + gesture.magnification))
+        case .ended, .cancelled:
+            Preferences.shared.editorZoom = zoom
+        default:
+            break
+        }
     }
 
     // MARK: Synchroner Bildlauf
