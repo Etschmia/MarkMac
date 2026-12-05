@@ -67,16 +67,15 @@ fi
 
 # ---------------------------------------------------------------------------
 step "Installation nach $INSTALL_DIR"
+# Mark nicht selbst beenden: Ein Beenden per AppleScript lässt macOS bei ungesicherten
+# Entwürfen den Dialog „Dokument behalten?" im Hintergrund nach wenigen Sekunden
+# selbst mit „Sichern" bestätigen – die Entwürfe landeten still als Datei irgendwo.
+# Außerdem darf ein laufendes Mark nicht seine Ressourcen unter sich ausgetauscht bekommen.
 if pgrep -x "$APP_NAME" >/dev/null; then
-    echo "Laufendes $APP_NAME wird beendet …"
-    # Mark sichert automatisch; fragt es doch nach, bleibt Zeit zum Antworten.
-    osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
-    for _ in {1..300}; do pgrep -x "$APP_NAME" >/dev/null || break; sleep 0.1; done
-    if pgrep -x "$APP_NAME" >/dev/null; then
-        echo "Fehler: $APP_NAME läuft noch (Beenden abgebrochen?). Installation nicht geändert." >&2
-        echo "Das neue Bündel liegt in $APP – nach dem Beenden ./build.sh erneut ausführen." >&2
-        exit 1
-    fi
+    echo "$APP_NAME läuft noch. Bitte mit ⌘Q beenden (dabei ungesicherte Dokumente sichern oder" >&2
+    echo "verwerfen) und ./build.sh erneut ausführen. Die Installation wurde nicht geändert;" >&2
+    echo "das neue Bündel liegt in $APP." >&2
+    exit 1
 fi
 
 # Erst vollständig neben dem Ziel bereitstellen, dann austauschen: Schlägt das Kopieren

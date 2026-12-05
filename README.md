@@ -27,7 +27,7 @@ cd MarkMac
 3. Signiert ad hoc (`codesign --sign -`). Es ist kein Developer-Account nötig.
 4. Kopiert die App nach `/Applications` und registriert sie bei Launch Services. Der Finder kennt die Dateitypen damit sofort.
 
-Wenn Mark beim Bauen läuft, wird es vorher beendet.
+Läuft Mark beim Bauen, bricht `build.sh` vor der Installation ab: Beende Mark mit ⌘Q und starte das Skript erneut. So entscheidest du selbst über ungesicherte Dokumente, und die laufende App behält ihre Dateien.
 
 Der erste Build braucht Internet:
 

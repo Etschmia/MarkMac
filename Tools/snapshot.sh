@@ -7,11 +7,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT="${OUT:-$PWD/.build/snapshot}"
 DELAY="${DELAY:-2.5}"
-# Alle laufenden Instanzen beenden (erst freundlich, dann hart).
+# Alle laufenden Instanzen hart beenden. Kein AppleScript-„quit": Im Hintergrund
+# bestätigt macOS den Dialog „Dokument behalten?" selbst und sichert Testentwürfe als
+# Datei in den zuletzt benutzten Ordner.
 while pgrep -x Mark >/dev/null; do
-    osascript -e 'tell application id "de.brendler.mark" to quit' >/dev/null 2>&1 || true
-    for _ in {1..30}; do pgrep -x Mark >/dev/null || break; sleep 0.1; done
     pkill -x Mark 2>/dev/null || true
+    for _ in {1..20}; do pgrep -x Mark >/dev/null || break; sleep 0.1; done
+    pkill -9 -x Mark 2>/dev/null || true
     sleep 0.2
 done
 [[ "${1:-}" == "--quit" ]] && exit 0
