@@ -9,6 +9,7 @@ public enum HTMLExporter {
         <html lang="de">
         <head>
         <meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy" content="\(contentSecurityPolicy)">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="generator" content="Mark">
         <title>\(escape(title))</title>
@@ -27,6 +28,13 @@ public enum HTMLExporter {
 
         """
     }
+
+    /// Die exportierte Datei enthält rohes HTML aus dem Dokument. Die Richtlinie verbietet
+    /// jede Skriptausführung (auch Eventhandler und `javascript:`-Links), Formulare,
+    /// eingebettete Seiten und Verbindungen; Bilder und Medien bleiben erlaubt.
+    public static let contentSecurityPolicy =
+        "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src * data: blob:; "
+        + "media-src *; font-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'"
 
     /// Diagramme werden hell gerendert; im dunklen Modus bekommen sie eine helle Fläche.
     static let exportCSS = """

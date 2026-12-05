@@ -266,6 +266,47 @@
   });
 
   // ---------------------------------------------------------------------------
+  // Export: Die Vorschau zeigt rohes HTML aus dem Dokument; ihre CSP verhindert dort jede
+  // Ausführung. Eine exportierte Datei hat diesen Schutz nicht von selbst, deshalb werden
+  // aktive Elemente, Eventhandler und Skript-URLs vor dem Serialisieren entfernt.
+
+  const ACTIVE_ELEMENTS = "script, noscript, iframe, frame, frameset, object, embed, applet, " +
+    "form, base, meta, link, portal, template";
+  const URL_ATTRIBUTES = new Set(["href", "src", "xlink:href", "action", "formaction", "poster",
+    "background", "cite", "data", "codebase", "dynsrc", "lowsrc", "ping"]);
+  const SAFE_DATA_URL = /^data:image\/(png|gif|jpe?g|webp|avif|bmp);/;
+
+  function isUnsafeURL(value) {
+    // Steuerzeichen und Leerraum entfernen, wie es Browser beim Auswerten tun.
+    const v = value.replace(/[\u0000-\u0020\u007f]+/g, "").toLowerCase();
+    if (/^(javascript|vbscript|livescript|mocha):/.test(v)) return true;
+    return v.startsWith("data:") && !SAFE_DATA_URL.test(v);
+  }
+
+  function exportableHTML() {
+    const clone = content().cloneNode(true);
+    clone.querySelectorAll(ACTIVE_ELEMENTS).forEach((n) => n.remove());
+    // SVG-Animationen, die Verweise austauschen, ebenfalls entfernen.
+    clone.querySelectorAll("animate, set, animateMotion, animateTransform").forEach((n) => {
+      const target = (n.getAttribute("attributeName") || "").toLowerCase();
+      if (target.endsWith("href") || target.startsWith("on")) n.remove();
+    });
+    for (const el of clone.querySelectorAll("*")) {
+      for (const attr of [...el.attributes]) {
+        const name = attr.name.toLowerCase();
+        if (name.startsWith("on") || name === "srcdoc" || name === "formaction") {
+          el.removeAttribute(attr.name);
+        } else if (URL_ATTRIBUTES.has(name) || name.endsWith(":href")) {
+          if (isUnsafeURL(attr.value)) el.removeAttribute(attr.name);
+        } else if (name === "srcset" && /javascript:|data:(?!image\/)/i.test(attr.value)) {
+          el.removeAttribute(attr.name);
+        }
+      }
+    }
+    return clone.innerHTML;
+  }
+
+  // ---------------------------------------------------------------------------
   // Öffentliche Schnittstelle
 
   let updateSerial = 0;
@@ -313,7 +354,7 @@
     restoreLine() { restoreLine(); },
 
     /** Gerenderter Inhalt für den HTML-Export (mit eingefärbtem Code und Diagrammen als SVG). */
-    renderedHTML() { return content().innerHTML; },
+    renderedHTML() { return exportableHTML(); },
   };
 
   document.addEventListener("DOMContentLoaded", () => post({ type: "ready" }));
