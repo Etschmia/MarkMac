@@ -33,9 +33,7 @@ public enum TextileToMarkdown {
         let converter = Converter(lines: lines, aliases: aliases)
         let blocks = converter.run()
         var result = blocks.joined(separator: "\n\n")
-        while result.contains("\n\n\n") {
-            result = result.replacingOccurrences(of: "\n\n\n", with: "\n\n")
-        }
+        result = MarkdownCleanup.collapseBlankLines(result)
         result = result.trimmingCharacters(in: .newlines)
         return result.isEmpty ? "" : result + "\n"
     }

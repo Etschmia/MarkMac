@@ -14,9 +14,7 @@ public enum HTMLToMarkdown {
         guard let root = parse(html) else { return "" }
         let content = contentRoot(root)
         var result = Renderer().blocks(content.children).joined(separator: "\n\n")
-        while result.contains("\n\n\n") {
-            result = result.replacingOccurrences(of: "\n\n\n", with: "\n\n")
-        }
+        result = MarkdownCleanup.collapseBlankLines(result)
         result = result.trimmingCharacters(in: .whitespacesAndNewlines)
         return result.isEmpty ? "" : result + "\n"
     }

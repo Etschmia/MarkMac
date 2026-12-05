@@ -63,6 +63,11 @@ import Testing
         #expect(md(html) == "| Ort     | Info   |\n| ------- | ------ |\n| 📍Berlin | Café 👩‍👩‍👧 |")
     }
 
+    // Befund 5: Leerzeilen in Codeblöcken blieben nicht erhalten.
+    @Test func preKeepsBlankLines() {
+        #expect(md("<pre><code>A\n\n\nB</code></pre><p>x</p>") == "```\nA\n\n\nB\n```\n\nx")
+    }
+
     @Test func tables() {
         let html = """
         <table><thead><tr><th>Name</th><th style="text-align: right">Preis</th></tr></thead>

@@ -132,4 +132,14 @@ import Testing
     @Test func tableCellsKeepUnicodeText() {
         #expect(md("|_. Ort |\n| 📍Berlin |") == "| Ort     |\n| ------- |\n| 📍Berlin |")
     }
+
+    // Befund 5: Leerzeilen in Codeblöcken blieben nicht erhalten.
+    @Test func extendedCodeBlockKeepsBlankLines() {
+        #expect(md("bc.. A\n\n\nB\n\np. Weiter") == "```\nA\n\n\nB\n```\n\nWeiter")
+    }
+
+    @Test func blankLinesBetweenBlocksAreCollapsed() {
+        #expect(MarkdownCleanup.collapseBlankLines("a\n\n\n\nb\n\n\n~~~\nc\n\n\n~~~\n\n\n- x\n\n    ```\n    d\n\n\n    ```")
+                == "a\n\nb\n\n~~~\nc\n\n\n~~~\n\n- x\n\n    ```\n    d\n\n\n    ```")
+    }
 }
