@@ -19,7 +19,8 @@ final class OffscreenRenderer: NSObject, WKNavigationDelegate {
     }
 
     /// Rendert Markdown und liefert den Inhalt von `<main>` (ohne Seitenrahmen).
-    func render(markdown: String, documentURL: URL?) async throws -> String {
+    /// Mit `exportURL` werden relative Verweise auf den Ordner der Zieldatei umgerechnet.
+    func render(markdown: String, documentURL: URL?, exportURL: URL? = nil) async throws -> String {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             loadContinuation = continuation
             webView.load(URLRequest(url: URL(string: "mark://app/preview.html")!))
@@ -30,7 +31,7 @@ final class OffscreenRenderer: NSObject, WKNavigationDelegate {
         Mark.setAppearance("light");
         Mark.setBase(base);
         await Mark.update(html, options);
-        return Mark.renderedHTML();
+        return Mark.renderedHTML(paths);
         """
         let result = try await webView.callAsyncJavaScript(
             script,
@@ -39,10 +40,21 @@ final class OffscreenRenderer: NSObject, WKNavigationDelegate {
                 "base": MarkSchemeHandler.baseURL(forDocumentAt: documentURL),
                 "html": output.html,
                 "options": ["mermaid": output.containsMermaid, "code": output.containsHighlightableCode],
+                "paths": Self.relocationPaths(documentURL: documentURL, exportURL: exportURL),
             ],
             contentWorld: .page
         )
         return result as? String ?? output.html
+    }
+
+    /// Quell- und Zielordner als file:-URLs; leer, wenn nichts umzurechnen ist.
+    static func relocationPaths(documentURL: URL?, exportURL: URL?) -> [String: String] {
+        guard let documentURL, let exportURL else { return [:] }
+        func directory(_ url: URL) -> String {
+            let dir = url.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath().absoluteString
+            return dir.hasSuffix("/") ? dir : dir + "/"
+        }
+        return ["from": directory(documentURL), "to": directory(exportURL)]
     }
 
     /// Stylesheet der Vorschau aus dem App-Bündel (für den Export eingebettet).

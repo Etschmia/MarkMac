@@ -121,7 +121,7 @@ final class MarkdownDocument: NSDocument {
         let renderer = OffscreenRenderer()
         activeRenderer = renderer
         defer { activeRenderer = nil }
-        let body = try await renderer.render(markdown: markdown, documentURL: resourceURL)
+        let body = try await renderer.render(markdown: markdown, documentURL: resourceURL, exportURL: url)
         let title = HTMLExporter.title(fromMarkdown: markdown, fallback: baseName)
         let html = HTMLExporter.document(title: title, body: body, stylesheet: OffscreenRenderer.stylesheet())
         try html.write(to: url, atomically: true, encoding: .utf8)

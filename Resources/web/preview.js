@@ -283,7 +283,26 @@
     return v.startsWith("data:") && !SAFE_DATA_URL.test(v);
   }
 
-  function exportableHTML() {
+  // Relative Verweise für einen anderen Zielordner umrechnen (from/to: Ordner als file:-URL).
+  const RELOCATE_ATTRIBUTES = ["href", "src", "poster", "xlink:href"];
+
+  function relocate(value, from, to) {
+    const v = value.trim();
+    if (!v || v.startsWith("#") || v.startsWith("/") || v.startsWith("?") ||
+        /^[a-z][a-z0-9+.-]*:/i.test(v)) return value;
+    let target;
+    try { target = new URL(v, from); } catch (e) { return value; }
+    const source = target.pathname.split("/");
+    const destination = new URL(to).pathname.split("/");
+    destination.pop(); // Ordner-URL endet auf "/"
+    let common = 0;
+    while (common < destination.length && common < source.length - 1 &&
+           source[common] === destination[common]) common++;
+    const path = "../".repeat(destination.length - common) + source.slice(common).join("/");
+    return path + target.search + target.hash;
+  }
+
+  function exportableHTML(paths) {
     const clone = content().cloneNode(true);
     clone.querySelectorAll(ACTIVE_ELEMENTS).forEach((n) => n.remove());
     // SVG-Animationen, die Verweise austauschen, ebenfalls entfernen.
@@ -300,6 +319,14 @@
           if (isUnsafeURL(attr.value)) el.removeAttribute(attr.name);
         } else if (name === "srcset" && /javascript:|data:(?!image\/)/i.test(attr.value)) {
           el.removeAttribute(attr.name);
+        }
+      }
+    }
+    if (paths && paths.from && paths.to && paths.from !== paths.to) {
+      for (const el of clone.querySelectorAll("[href], [src], [poster], [*|href]")) {
+        for (const name of RELOCATE_ATTRIBUTES) {
+          const attr = el.getAttributeNode(name);
+          if (attr) attr.value = relocate(attr.value, paths.from, paths.to);
         }
       }
     }
@@ -354,7 +381,7 @@
     restoreLine() { restoreLine(); },
 
     /** Gerenderter Inhalt für den HTML-Export (mit eingefärbtem Code und Diagrammen als SVG). */
-    renderedHTML() { return exportableHTML(); },
+    renderedHTML(paths) { return exportableHTML(paths); },
   };
 
   document.addEventListener("DOMContentLoaded", () => post({ type: "ready" }));
