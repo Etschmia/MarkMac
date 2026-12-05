@@ -57,6 +57,12 @@ import Testing
             == "```swift\nlet a = 1\n  if a < 2 {}\n```")
     }
 
+    // Code-Review, Befund 4: Emoji in Zellen wurden abgeschnitten.
+    @Test func tableCellsKeepUnicodeText() {
+        let html = "<table><tr><th>Ort</th><th>Info</th></tr><tr><td>📍Berlin</td><td>Café 👩‍👩‍👧</td></tr></table>"
+        #expect(md(html) == "| Ort     | Info   |\n| ------- | ------ |\n| 📍Berlin | Café 👩‍👩‍👧 |")
+    }
+
     @Test func tables() {
         let html = """
         <table><thead><tr><th>Name</th><th style="text-align: right">Preis</th></tr></thead>

@@ -311,7 +311,7 @@ public enum TextileToMarkdown {
                 max(3, padded.map { $0[col].text.count }.max() ?? 3)
             }
             func row(_ cells: [Cell]) -> String {
-                "| " + cells.enumerated().map { i, c in c.text.padding(toLength: widths[i], withPad: " ", startingAt: 0) }
+                "| " + cells.enumerated().map { i, c in c.text.padded(toWidth: widths[i]) }
                     .joined(separator: " | ") + " |"
             }
             let separator = "| " + (0..<columns).map { col -> String in
@@ -501,6 +501,12 @@ extension String {
     func substring(_ range: NSRange) -> String { (self as NSString).substring(with: range) }
     func substring(with range: NSRange) -> String { (self as NSString).substring(with: range) }
     func substring(from location: Int) -> String { (self as NSString).substring(from: location) }
+
+    /// Hängt Leerzeichen an, bis `width` Zeichen erreicht sind. Kürzt nie – anders als
+    /// `padding(toLength:)`, das in UTF-16-Einheiten zählt und Emoji-Text abschneidet.
+    func padded(toWidth width: Int) -> String {
+        self + String(repeating: " ", count: Swift.max(0, width - count))
+    }
 }
 
 extension NSRegularExpression {

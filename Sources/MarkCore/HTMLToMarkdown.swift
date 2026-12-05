@@ -280,7 +280,7 @@ public enum HTMLToMarkdown {
             let body = Array(rowsPadded.dropFirst())
             let widths = (0..<columns).map { col in max(3, rowsPadded.map { $0[col].text.count }.max() ?? 3) }
             func line(_ cells: [Cell]) -> String {
-                "| " + cells.enumerated().map { i, c in c.text.padding(toLength: max(widths[i], c.text.count), withPad: " ", startingAt: 0) }
+                "| " + cells.enumerated().map { i, c in c.text.padded(toWidth: widths[i]) }
                     .joined(separator: " | ") + " |"
             }
             let separator = "| " + (0..<columns).map { col -> String in

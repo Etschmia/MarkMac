@@ -127,4 +127,9 @@ import Testing
         let textile = "table(umsatz).\n|_. Jahr |_. Umsatz |\n| 2025 | 10 |\n\nDanach."
         #expect(md(textile) == "| Jahr | Umsatz |\n| ---- | ------ |\n| 2025 | 10     |\n\nDanach.")
     }
+
+    // Befund 4: Emoji in Zellen wurden abgeschnitten.
+    @Test func tableCellsKeepUnicodeText() {
+        #expect(md("|_. Ort |\n| 📍Berlin |") == "| Ort     |\n| ------- |\n| 📍Berlin |")
+    }
 }
