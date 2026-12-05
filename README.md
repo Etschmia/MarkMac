@@ -3,6 +3,8 @@
 Ein schlanker, nativer Markdown-Editor für macOS mit Live-Vorschau.
 Mark ist in Swift geschrieben (AppKit) und läuft vollständig offline.
 
+![Mark in Aktion: Text tippen, Vorschau mit Checkliste, Tabelle und Mermaid-Diagramm aktualisiert sich live](docs/demo.gif)
+
 ## Voraussetzungen
 
 - Mac mit Apple Silicon, macOS 26 oder neuer
@@ -53,6 +55,14 @@ Weitere Optionen: `./build.sh --open` startet die App nach der Installation.
 
 `test.sh` ruft `swift test` auf und übergibt den Pfad zum Makro-Plugin von Swift Testing. Ohne Xcode findet SwiftPM dieses Plugin sonst nur sporadisch. Weitere Argumente reicht das Skript durch, zum Beispiel `./test.sh --filter Textile`.
 
+## Demo-GIF neu aufnehmen
+
+```bash
+Tools/record-demo.sh
+```
+
+Das Skript startet die installierte App als eigene Instanz und spielt `Tools/demo/script.txt` ab. Mark rendert dabei selbst die Einzelbilder, Bildschirmaufnahme-Rechte braucht es also nicht. `Tools/make-gif.swift` baut daraus `docs/demo.gif` und speichert pro Bild nur die geänderten Bereiche.
+
 ## Finder-Integration
 
 - **Markdown** (`.md`, `.markdown`): Mark öffnet und speichert die Datei normal.
@@ -93,3 +103,7 @@ Steht beim Einfügen eines Links eine Adresse in der Zwischenablage, verwendet M
 ```bash
 rm -rf /Applications/Mark.app
 ```
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE).

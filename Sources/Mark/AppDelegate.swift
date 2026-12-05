@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         DiagnosticSnapshot.scheduleIfRequested()
+        DemoRecorder.startIfRequested()
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {

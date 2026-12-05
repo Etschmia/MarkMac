@@ -56,7 +56,7 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) wird nicht verwendet") }
 
-    private static let frameName = "MarkDocumentWindow"
+    static let frameName = "MarkDocumentWindow"
 
     var editorText: String { editor.text }
 
