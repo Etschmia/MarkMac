@@ -69,12 +69,42 @@ fi
 step "Installation nach $INSTALL_DIR"
 if pgrep -x "$APP_NAME" >/dev/null; then
     echo "Laufendes $APP_NAME wird beendet …"
+    # Mark sichert automatisch; fragt es doch nach, bleibt Zeit zum Antworten.
     osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
-    for _ in {1..50}; do pgrep -x "$APP_NAME" >/dev/null || break; sleep 0.1; done
+    for _ in {1..300}; do pgrep -x "$APP_NAME" >/dev/null || break; sleep 0.1; done
+    if pgrep -x "$APP_NAME" >/dev/null; then
+        echo "Fehler: $APP_NAME läuft noch (Beenden abgebrochen?). Installation nicht geändert." >&2
+        echo "Das neue Bündel liegt in $APP – nach dem Beenden ./build.sh erneut ausführen." >&2
+        exit 1
+    fi
 fi
+
+# Erst vollständig neben dem Ziel bereitstellen, dann austauschen: Schlägt das Kopieren
+# fehl, bleibt die bisherige Installation unberührt.
 TARGET="$INSTALL_DIR/$APP_NAME.app"
-rm -rf "$TARGET"
-ditto "$APP" "$TARGET"
+STAGED="$INSTALL_DIR/.$APP_NAME.app.neu.$$"
+BACKUP="$INSTALL_DIR/.$APP_NAME.app.alt.$$"
+rm -rf "$STAGED" "$BACKUP"
+if ! ditto "$APP" "$STAGED"; then
+    rm -rf "$STAGED"
+    echo "Fehler: Kopieren nach $INSTALL_DIR fehlgeschlagen. Installation nicht geändert." >&2
+    exit 1
+fi
+if ! codesign --verify --strict "$STAGED"; then
+    rm -rf "$STAGED"
+    echo "Fehler: Signatur der Kopie ungültig. Installation nicht geändert." >&2
+    exit 1
+fi
+if [[ -e "$TARGET" ]]; then
+    mv "$TARGET" "$BACKUP"
+fi
+if ! mv "$STAGED" "$TARGET"; then
+    [[ -e "$BACKUP" ]] && mv "$BACKUP" "$TARGET"
+    rm -rf "$STAGED"
+    echo "Fehler: Austausch fehlgeschlagen, bisherige Installation wiederhergestellt." >&2
+    exit 1
+fi
+rm -rf "$BACKUP"
 
 step "Bei Launch Services registrieren"
 "$LSREGISTER" -f -R -trusted "$TARGET"
