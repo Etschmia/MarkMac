@@ -13,6 +13,9 @@ import Foundation
 public enum TextileToMarkdown {
     public static func convert(_ textile: String) -> String {
         var lines = textile
+            // Diese Zeichen dienen intern als Platzhaltermarken.
+            .replacingOccurrences(of: "\u{E000}", with: "")
+            .replacingOccurrences(of: "\u{E001}", with: "")
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
             .components(separatedBy: "\n")
@@ -325,13 +328,38 @@ public enum TextileToMarkdown {
 
         // MARK: - Inline
 
-        func inline(_ text: String) -> String {
-            var s = text
-            var protected: [String] = []
+        /// Geschützte Teile, die bis zum Schluss nicht weiter verarbeitet werden. Eine Liste
+        /// für einen Inline-Aufruf samt aller verschachtelten Aufrufe (Linkbeschriftungen).
+        final class Placeholders {
+            private var values: [String] = []
+
             func protect(_ value: String) -> String {
-                protected.append(value)
-                return "\u{E000}\(protected.count - 1)\u{E001}"
+                values.append(value)
+                return "\u{E000}\(values.count - 1)\u{E001}"
             }
+
+            /// Setzt die Teile ein (auch verschachtelte). Nur selbst vergebene Nummern zählen.
+            func restore(_ text: String) -> String {
+                var s = text
+                var remaining = 100_000
+                while remaining > 0, let range = s.range(of: "\u{E000}[0-9]+\u{E001}", options: .regularExpression) {
+                    remaining -= 1
+                    let number = Int(s[range].dropFirst().dropLast()) ?? -1
+                    s.replaceSubrange(range, with: values.indices.contains(number) ? values[number] : "")
+                }
+                return s
+            }
+        }
+
+        func inline(_ text: String) -> String {
+            let placeholders = Placeholders()
+            return placeholders.restore(inline(text, placeholders))
+        }
+
+        /// Inline-Formatierung ohne Auflösen der Platzhalter.
+        func inline(_ text: String, _ placeholders: Placeholders) -> String {
+            var s = text
+            func protect(_ value: String) -> String { placeholders.protect(value) }
 
             // ==notextile== und @code@ unverändert lassen.
             s = Pattern.notextileInline.replace(in: s) { m, str in protect(str.substring(m.range(at: 1))) }
@@ -363,7 +391,7 @@ public enum TextileToMarkdown {
                 }
                 let url = self.resolve(str.substring(m.range(at: 2)))
                 let titlePart = title.isEmpty ? "" : " \"\(title)\""
-                return protect("[\(self.inline(label.trimmingCharacters(in: .whitespaces)))](\(url)\(titlePart))")
+                return protect("[\(self.inline(label.trimmingCharacters(in: .whitespaces), placeholders))](\(url)\(titlePart))")
             }
 
             // Fußnotenverweise
@@ -389,12 +417,6 @@ public enum TextileToMarkdown {
                 .replacingOccurrences(of: "(r)", with: "®", options: .caseInsensitive)
                 .replacingOccurrences(of: "(tm)", with: "™", options: .caseInsensitive)
                 .replacingOccurrences(of: " -- ", with: " – ")
-
-            // Geschützte Teile zurücksetzen (verschachtelt möglich).
-            while let range = s.range(of: "\u{E000}[0-9]+\u{E001}", options: .regularExpression) {
-                let number = Int(s[range].dropFirst().dropLast()) ?? 0
-                s.replaceSubrange(range, with: protected[number])
-            }
             return s
         }
 

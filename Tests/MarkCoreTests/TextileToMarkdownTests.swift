@@ -110,4 +110,15 @@ import Testing
     @Test func listItemsGetInlineFormatting() {
         #expect(md("* *fett* hier\n* @code@") == "- **fett** hier\n- `code`")
     }
+
+    // Befund 2 (Code-Review): Platzhalter des äußeren Aufrufs in einer Linkbeschriftung.
+    @Test func nestedPlaceholdersInLinkLabel() {
+        #expect(md("\"@code@ und *fett*\":https://a.de") == "[`code` und **fett**](https://a.de)")
+        #expect(md("\"==roh== !b.png!\":https://a.de") == "[roh ![](b.png)](https://a.de)")
+        #expect(md("@a@ @b@ \"@c@\":https://a.de") == "`a` `b` [`c`](https://a.de)")
+    }
+
+    @Test func strayPlaceholderCharactersDoNotCrash() {
+        #expect(md("A \u{E000}7\u{E001} B") == "A 7 B")
+    }
 }
