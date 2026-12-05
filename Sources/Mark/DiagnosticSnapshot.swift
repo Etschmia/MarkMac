@@ -63,6 +63,15 @@ enum DiagnosticSnapshot {
                     }
                     try? await Task.sleep(for: .milliseconds(500))
                 }
+                if let exportPath = env["MARK_SNAPSHOT_EXPORT"],
+                   let doc = NSDocumentController.shared.documents.first as? MarkdownDocument {
+                    do {
+                        try await doc.exportHTML(markdown: doc.currentText, to: URL(fileURLWithPath: exportPath))
+                        log("Export geschrieben: \(exportPath)")
+                    } catch {
+                        log("Export fehlgeschlagen: \(error)")
+                    }
+                }
                 if let line = Double(ProcessInfo.processInfo.environment["MARK_SNAPSHOT_SCROLL_LINE"] ?? "") {
                     for case let controller as DocumentWindowController in NSApp.windows.map(\.windowController) {
                         controller.editor.scroll(toLine: line)

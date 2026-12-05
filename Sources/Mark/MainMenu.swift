@@ -56,6 +56,7 @@ enum MainMenu {
         menu.addItem(recentItem)
 
         menu.addItem(item("Importieren …", #selector(MarkDocumentController.importDocument(_:)), "i", [.command, .shift]))
+        menu.addItem(item("Als HTML exportieren …", #selector(MarkdownDocument.exportHTML(_:)), "e", [.command, .shift]))
         menu.addItem(.separator())
         menu.addItem(item("Schließen", #selector(NSWindow.performClose(_:)), "w"))
         menu.addItem(item("Sichern …", #selector(NSDocument.save(_:)), "s"))

@@ -6,10 +6,9 @@ public enum Importer {
         let source = TextDecoding.decode(data)
         switch format {
         case .html:
-            // Konverter folgt in Etappe 4; bis dahin wird der Quelltext übernommen.
-            return source
+            return HTMLToMarkdown.convert(source)
         case .textile:
-            return source
+            return TextileToMarkdown.convert(source)
         }
     }
 }
