@@ -7,6 +7,12 @@ import WebKit
 ///
 ///   open -n -a Mark --env MARK_SNAPSHOT_DIR=/tmp/mark-snap Datei.md
 enum DiagnosticSnapshot {
+    nonisolated(unsafe) static var messages: [String] = []
+    static func log(_ message: String) {
+        guard ProcessInfo.processInfo.environment["MARK_SNAPSHOT_DIR"] != nil else { return }
+        messages.append(message)
+    }
+
     static func scheduleIfRequested() {
         guard let path = ProcessInfo.processInfo.environment["MARK_SNAPSHOT_DIR"], !path.isEmpty else { return }
         let delay = Double(ProcessInfo.processInfo.environment["MARK_SNAPSHOT_DELAY"] ?? "") ?? 2.0
@@ -22,6 +28,40 @@ enum DiagnosticSnapshot {
                         }
                     }
                     try? await Task.sleep(for: .milliseconds(800))
+                }
+                let env = ProcessInfo.processInfo.environment
+                if let needle = env["MARK_SNAPSHOT_SELECT"] {
+                    for case let controller as DocumentWindowController in NSApp.windows.map(\.windowController) {
+                        let tv = controller.editor.textView!
+                        let r = (tv.string as NSString).range(of: needle, options: .backwards)
+                        if r.location != NSNotFound { tv.setSelectedRange(r) }
+                    }
+                }
+                if let tags = env["MARK_SNAPSHOT_FORMAT"] {
+                    for tag in tags.split(separator: ",").compactMap({ Int($0) }) {
+                        let item = NSMenuItem(title: "", action: #selector(MarkTextView.applyFormat(_:)), keyEquivalent: "")
+                        item.tag = tag
+                        // Über die Responder-Kette des Editorfensters (App läuft im Hintergrund).
+                        for case let controller as DocumentWindowController in NSApp.windows.map(\.windowController) {
+                            controller.window?.makeFirstResponder(controller.editor.textView)
+                            _ = controller.editor.textView.tryToPerform(#selector(MarkTextView.applyFormat(_:)), with: item)
+                        }
+                        // Wie bei echter Bedienung ein Event verarbeiten lassen: AppKit schließt die
+                        // Undo-Gruppe erst nach einem Event.
+                        if let event = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [],
+                                                          timestamp: 0, windowNumber: 0, context: nil,
+                                                          subtype: 0, data1: 0, data2: 0) {
+                            NSApp.postEvent(event, atStart: false)
+                        }
+                        try? await Task.sleep(for: .milliseconds(80))
+                    }
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+                if let count = Int(env["MARK_SNAPSHOT_UNDO"] ?? "") {
+                    for case let controller as DocumentWindowController in NSApp.windows.map(\.windowController) {
+                        for _ in 0..<count { controller.editor.textView.undoManager?.undo() }
+                    }
+                    try? await Task.sleep(for: .milliseconds(500))
                 }
                 if let line = Double(ProcessInfo.processInfo.environment["MARK_SNAPSHOT_SCROLL_LINE"] ?? "") {
                     for case let controller as DocumentWindowController in NSApp.windows.map(\.windowController) {
@@ -84,6 +124,7 @@ enum DiagnosticSnapshot {
             report += "- \(doc.displayName ?? "?") | Typ: \(doc.fileType ?? "-") | Datei: \(doc.fileURL?.path ?? "(ungespeichert)") | geändert: \(doc.isDocumentEdited)\n"
             if let md = doc as? MarkdownDocument {
                 report += "  Text: \(md.currentText.prefix(200).debugDescription)\n"
+                report += "  Ende: \(md.currentText.suffix(160).debugDescription)\n"
             }
         }
         report += "\nFenster:\n"
@@ -100,6 +141,7 @@ enum DiagnosticSnapshot {
             report += "- \(item.title): " + (item.submenu?.items.map(describe) ?? []).joined(separator: " | ") + "\n"
         }
         report += "\n" + extra
+        report += "\nProtokoll:\n" + messages.joined(separator: "\n") + "\n"
         try? report.write(to: dir.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
     }
 

@@ -27,7 +27,7 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
         // Erst nach dem View Controller setzen, sonst überschreibt dessen Größe den gemerkten Rahmen.
         window.setFrameAutosaveName("MarkDocumentWindow")
 
-        let toolbar = NSToolbar(identifier: "MarkDocumentToolbar")
+        let toolbar = NSToolbar(identifier: "MarkDocumentToolbar.v2")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = true
@@ -69,6 +69,14 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
         if let mode = ViewMode(rawValue: tag) { content.setMode(mode) }
     }
 
+    /// Formatierung, wenn der Editor nicht im Fokus ist (z. B. „Nur Vorschau"):
+    /// Editor einblenden, fokussieren und den Befehl dort ausführen.
+    @objc func applyFormat(_ sender: Any?) {
+        if content.mode == .preview { content.setMode(.split) }
+        window?.makeFirstResponder(editor.textView)
+        editor.textView.applyFormat(sender)
+    }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(setViewMode(_:)) {
             item.state = item.tag == content.mode.rawValue ? .on : .off
@@ -91,13 +99,37 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
     // MARK: Symbolleiste
 
     static let viewModeItem = NSToolbarItem.Identifier("de.brendler.mark.viewMode")
+    static let headingItem = NSToolbarItem.Identifier("de.brendler.mark.heading")
+
+    /// Gruppen der Formatierungsleiste.
+    private static let formatGroups: [(id: NSToolbarItem.Identifier, label: String, actions: [FormatAction])] = [
+        (.init("de.brendler.mark.group.inline"), "Auszeichnung", [.bold, .italic, .strikethrough, .inlineCode]),
+        (.init("de.brendler.mark.group.insert"), "Einfügen", [.link, .image]),
+        (.init("de.brendler.mark.group.block"), "Block", [.quote, .codeBlock]),
+        (.init("de.brendler.mark.group.lists"), "Listen", [.bulletList, .numberedList, .checklist]),
+        (.init("de.brendler.mark.group.structure"), "Struktur", [.table, .horizontalRule]),
+    ]
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.flexibleSpace, Self.viewModeItem]
+        [Self.formatGroups[0].id, Self.headingItem] + Self.formatGroups.dropFirst().map(\.id)
+            + [.flexibleSpace, Self.viewModeItem]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Self.viewModeItem, .flexibleSpace, .space]
+        Self.formatGroups.map(\.id) + [Self.headingItem, Self.viewModeItem, .flexibleSpace, .space]
+    }
+
+    private func formatItem(_ action: FormatAction) -> NSToolbarItem {
+        let item = NSToolbarItem(itemIdentifier: .init("de.brendler.mark.format.\(action.rawValue)"))
+        item.image = NSImage(systemSymbolName: action.symbol, accessibilityDescription: action.title)
+        item.label = action.title
+        item.paletteLabel = action.title
+        let shortcut = action.shortcutDescription
+        item.toolTip = shortcut.isEmpty ? action.title : "\(action.title) (\(shortcut))"
+        item.tag = action.rawValue
+        item.action = #selector(MarkTextView.applyFormat(_:))
+        item.isBordered = true
+        return item
     }
 
     func toolbar(
@@ -105,7 +137,30 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
         itemForItemIdentifier identifier: NSToolbarItem.Identifier,
         willBeInsertedIntoToolbar flag: Bool
     ) -> NSToolbarItem? {
+        if let group = Self.formatGroups.first(where: { $0.id == identifier }) {
+            let item = NSToolbarItemGroup(itemIdentifier: identifier)
+            item.subitems = group.actions.map(formatItem)
+            item.label = group.label
+            item.paletteLabel = group.label
+            return item
+        }
         switch identifier {
+        case Self.headingItem:
+            let item = NSMenuToolbarItem(itemIdentifier: identifier)
+            item.image = NSImage(systemSymbolName: "textformat.size", accessibilityDescription: "Überschrift")
+            item.label = "Überschrift"
+            item.paletteLabel = "Überschrift"
+            item.toolTip = "Überschrift (⌥⌘1 … ⌥⌘6, Text: ⌥⌘0)"
+            let menu = NSMenu(title: "Überschrift")
+            for action in FormatAction.headings {
+                let entry = action.menuItem()
+                entry.keyEquivalent = ""
+                entry.image = nil
+                menu.addItem(entry)
+            }
+            item.menu = menu
+            item.showsIndicator = true
+            return item
         case Self.viewModeItem:
             let modes = ViewMode.allCases
             let group = NSToolbarItemGroup(
@@ -123,6 +178,8 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
                 item.toolTip = mode.title
             }
             group.selectedIndex = content.mode.rawValue
+            group.controlRepresentation = .expanded
+            group.visibilityPriority = .high
             viewModeGroup = group
             return group
         default:

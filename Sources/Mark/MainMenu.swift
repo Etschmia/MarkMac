@@ -9,6 +9,7 @@ enum MainMenu {
         main.addItem(submenuItem(appMenu()))
         main.addItem(submenuItem(fileMenu()))
         main.addItem(submenuItem(editMenu()))
+        main.addItem(submenuItem(formatMenu()))
         main.addItem(submenuItem(viewMenu()))
         let window = windowMenu()
         main.addItem(submenuItem(window))
@@ -121,6 +122,30 @@ enum MainMenu {
         speech.addItem(item("Sprachausgabe starten", #selector(NSTextView.startSpeaking(_:))))
         speech.addItem(item("Sprachausgabe stoppen", #selector(NSTextView.stopSpeaking(_:))))
         menu.addItem(submenuItem(speech))
+        return menu
+    }
+
+    private static func formatMenu() -> NSMenu {
+        let menu = NSMenu(title: "Format")
+        for action in [FormatAction.bold, .italic, .strikethrough, .inlineCode] {
+            menu.addItem(action.menuItem())
+        }
+        menu.addItem(.separator())
+        let headings = NSMenu(title: "Überschrift")
+        for action in FormatAction.headings {
+            headings.addItem(action.menuItem())
+        }
+        let headingItem = submenuItem(headings)
+        headingItem.image = NSImage(systemSymbolName: "textformat.size", accessibilityDescription: nil)
+        menu.addItem(headingItem)
+        menu.addItem(.separator())
+        for action in [FormatAction.link, .image] { menu.addItem(action.menuItem()) }
+        menu.addItem(.separator())
+        for action in [FormatAction.quote, .codeBlock] { menu.addItem(action.menuItem()) }
+        menu.addItem(.separator())
+        for action in [FormatAction.bulletList, .numberedList, .checklist] { menu.addItem(action.menuItem()) }
+        menu.addItem(.separator())
+        for action in [FormatAction.table, .horizontalRule] { menu.addItem(action.menuItem()) }
         return menu
     }
 

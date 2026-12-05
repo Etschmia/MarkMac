@@ -59,6 +59,21 @@ swift test
 
 Mark als Standard für alle `.md`-Dateien festlegen: im Finder eine `.md`-Datei auswählen, ⌘I drücken, unter „Öffnen mit" Mark wählen und „Alle ändern …" klicken.
 
+## Tastenkürzel
+
+| Befehl | Kürzel |
+|---|---|
+| Nur Editor / Editor und Vorschau / Nur Vorschau | ⌘1 / ⌘2 / ⌘3 |
+| Fett, Kursiv, Durchgestrichen | ⌘B, ⌘I, ⇧⌘X |
+| Inline-Code, Codeblock | ⌥⌘C, ⌥⇧⌘C |
+| Link, Bild | ⌘K, ⇧⌘K |
+| Überschrift 1–6, normaler Text | ⌥⌘1 … ⌥⌘6, ⌥⌘0 |
+| Zitat | ⌘' |
+| Aufzählung, nummerierte Liste, Checkliste | ⇧⌘7, ⇧⌘9, ⇧⌘L |
+| HTML/Textile importieren | ⇧⌘I |
+
+Steht beim Einfügen eines Links eine Adresse in der Zwischenablage, verwendet Mark sie als Ziel.
+
 ## Deinstallieren
 
 ```bash
