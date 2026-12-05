@@ -34,7 +34,7 @@ Der erste Build braucht Internet:
 - Der Swift Package Manager holt `swift-cmark`, GitHubs Markdown-Parser.
 - `Tools/fetch-vendor.sh` lädt highlight.js und Mermaid in festen Versionen und prüft sie per SHA-256.
 
-Beide werden in `.build/` zwischengespeichert und nicht eingecheckt. Danach arbeitet Mark vollständig offline. Die Vorschau lädt nichts aus dem Netz, nur Bilder mit `http(s)`-Adresse, wenn ein Dokument sie enthält.
+Beide werden in `.build/` zwischengespeichert und nicht eingecheckt. Danach arbeitet Mark vollständig offline. Die Vorschau lädt nichts aus dem Netz, nur Bilder mit `http(s)`-Adresse, wenn ein Dokument sie enthält. Audio und Video spielt sie nur aus lokalen Dateien ab.
 
 **Aktualisieren** auf einem anderen Mac:
 
