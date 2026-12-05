@@ -168,6 +168,9 @@ sup a, .footnote-backref { border-bottom: none; }
   overflow-x: auto;
 }
 .mermaid-diagram svg { max-width: 100%; height: auto; }
+/* Breite Diagramme werden verkleinert; ohne festen Strich verschwinden dünne Rahmenkanten. */
+.mermaid-diagram svg :is(rect, polygon, circle, ellipse, path, line) { vector-effect: non-scaling-stroke; }
+.mermaid-diagram svg .node :is(rect, polygon, circle, ellipse, path) { stroke-width: 1.25px !important; }
 .mermaid-error {
   border: 1px solid var(--mark-accent);
   background: var(--mark-accent-soft);
