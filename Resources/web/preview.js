@@ -27,7 +27,28 @@
   // ---------------------------------------------------------------------------
   // Syntax-Highlighting (highlight.js, nur bei Bedarf geladen)
 
+  // Je Codeblock das eingefärbte HTML. Begrenzt nach Zeichen, nicht nur nach Anzahl: In der
+  // Vorschau einer Quelltextdatei ist jede Fassung des ganzen Dokuments ein eigener Eintrag.
   const highlightCache = new Map();
+  const HIGHLIGHT_CACHE_LIMIT = 4e6;
+  let highlightCacheSize = 0;
+
+  function dropHighlight(key) {
+    highlightCacheSize -= key.length + highlightCache.get(key).length;
+    highlightCache.delete(key);
+  }
+
+  function rememberHighlight(key, html) {
+    highlightCache.set(key, html);
+    highlightCacheSize += key.length + html.length;
+    // Der neueste Eintrag bleibt immer, auch wenn er allein zu groß ist.
+    while (highlightCache.size > 1 && (highlightCache.size > 500 || highlightCacheSize > HIGHLIGHT_CACHE_LIMIT)) {
+      dropHighlight(highlightCache.keys().next().value);
+    }
+  }
+
+  // Letzte Fassung einer Quelltextdatei; ältere braucht niemand mehr.
+  let sourceKey = null;
 
   async function highlightCode(root) {
     const blocks = root.querySelectorAll('pre > code[class*="language-"]:not(.language-mermaid)');
@@ -42,8 +63,11 @@
       let html = highlightCache.get(key);
       if (html === undefined) {
         html = hljs.highlight(el.textContent, { language: lang, ignoreIllegals: true }).value;
-        highlightCache.set(key, html);
-        if (highlightCache.size > 500) highlightCache.delete(highlightCache.keys().next().value);
+        rememberHighlight(key, html);
+      }
+      if (el.parentElement.classList.contains("source")) {
+        if (sourceKey !== null && sourceKey !== key && highlightCache.has(sourceKey)) dropHighlight(sourceKey);
+        sourceKey = key;
       }
       el.innerHTML = html;
       el.classList.add("hljs");

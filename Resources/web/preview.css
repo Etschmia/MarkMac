@@ -125,6 +125,8 @@ pre {
 }
 /* Vorschau einer Quelltextdatei: lange Zeilen umbrechen, beim Drucken über Seiten laufen lassen. */
 pre.source { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Vorschau einer einfachen Textdatei: Abstände und Umbrüche wie im Editor. */
+.text-file { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 pre code { font-size: 1em; color: var(--mark-text); background: none; padding: 0; }
 kbd {
   border: 1px solid var(--mark-border);

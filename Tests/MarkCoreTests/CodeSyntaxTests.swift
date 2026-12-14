@@ -120,6 +120,8 @@ struct CodeSyntaxTests {
         let make = "CC := gcc\nall: main.o\n\t$(CC) -o x $@\n"
         #expect(found(.key, make, "Makefile") == ["all"])
         #expect(found(.variable, make, "Makefile") == ["$(CC)", "$@"])
+        #expect(found(.key, "all: main.o\nx: y", "Makefile") == ["all", "x"])
+        #expect(found(.key, "A := 1", "Makefile") == [])
         let diff = "--- a\n+++ b\n@@ -1 +1 @@\n-alt\n+neu\n"
         #expect(found(.inserted, diff, "x.diff") == ["+neu"])
         #expect(found(.deleted, diff, "x.diff") == ["-alt"])
@@ -142,6 +144,22 @@ struct CodeSyntaxTests {
                     #expect(token.range.length > 0 && NSMaxRange(token.range) <= ns.length)
                 }
             }
+        }
+    }
+
+    @Test func nestedAndOpenBrackets() {
+        #expect(found(.variable, "echo ${a:-${b}} ${ ${c} }\n}", "x.sh") == ["${a:-${b}}", "${ ${c} }"])
+        #expect(found(.variable, "echo ${ ${c}\n}", "x.sh") == ["${c}"])
+        #expect(found(.variable, "a: $(x ${y}) ${z $(w)", "Makefile") == ["$(x ${y})", "$(w)"])
+    }
+
+    /// Kaputte Zeilen dürfen den Editor nicht ausbremsen. Quadratisch dauerte das hier Minuten.
+    @Test func staysLinear() {
+        for (file, piece) in [("a.sh", "${"), ("a.sh", "\"${"), ("Makefile", "${$("), ("a.ts", "/["), ("a.ts", "`${"), ("a.php", "${")] {
+            let language = CodeLanguage.named(forFile: file)!
+            let text = String(repeating: piece, count: 60_000) as NSString
+            let time = ContinuousClock().measure { _ = CodeSyntax.tokens(in: text, language: language) }
+            #expect(time < .seconds(5), "\(file) \(piece): \(time)")
         }
     }
 
@@ -197,6 +215,24 @@ struct DocumentKindTests {
         }
     }
 
+    @Test func links() {
+        for text in [
+            "[a](https://x.de)", "![Bild](bild.png)", "x [a [b](./c) d", "[a](../x/y.md \"Titel\")", "[a](#anker)",
+            "[x] [a](mailto:a@b.de)", "[a](kein ziel) [b](ordner/)", "[ä](größe.md)",
+        ] { #expect(DocumentKind.containsLink(text), "\(text)") }
+        for text in ["[](https://x.de)", "[a] (https://x.de)", "[a](b)", "[a](https://x.de", "[a](./x \"y)", "f[i](x)", "](./a)", "[a](", "[a](./x \""] {
+            #expect(!DocumentKind.containsLink(text), "\(text)")
+        }
+    }
+
+    @Test func detectionStaysLinear() {
+        for piece in ["[", "[a](./", "[a](./ \"", "**a", "`a", "!["] {
+            let text = String(repeating: piece, count: 100_000 / piece.count)
+            let time = ContinuousClock().measure { _ = DocumentKind.detect(fileName: "a.log", text: text) }
+            #expect(time < .seconds(3), "\(piece): \(time)")
+        }
+    }
+
     @Test func markdownInTextFile() {
         for text in [
             "# Titel\n\nText mit **fett** und `Code`.\n",
@@ -221,23 +257,44 @@ struct EncodingRoundTripTests {
             Data([0x61, 0x81, 0x8D]),                       // in Windows-1252 nicht belegt
             Data([0xFF, 0xFE, 0x41, 0x00, 0xE4, 0x00]),
             Data([0xFE, 0xFF, 0x00, 0x41, 0x00, 0xE4]),
+            Data([0xFF, 0xFE, 0x00, 0x00, 0x41, 0x00, 0x00, 0x00, 0x00, 0xF6, 0x01, 0x00]), // UTF-32LE: A😀
+            Data([0x00, 0x00, 0xFE, 0xFF, 0x00, 0x00, 0x00, 0x41]),
+            // Ein zweites U+FEFF gehört zum Text.
+            Data([0xEF, 0xBB, 0xBF, 0xEF, 0xBB, 0xBF, 0x41]),
+            Data([0xFF, 0xFE, 0xFF, 0xFE, 0x41, 0x00]),
+            Data([0xEF, 0xBB, 0xBF, 0x41, 0xFC]),           // Kennung, aber kein gültiges UTF-8
             Data(),
         ]
         for data in samples {
-            let decoded = TextDecoding.decodePreservingEncoding(data)
+            let decoded = try #require(TextDecoding.decodePreservingEncoding(data))
             #expect(TextDecoding.encode(decoded.text, like: decoded) == data)
         }
     }
 
-    @Test func unrepresentable() {
-        let latin = TextDecoding.decodePreservingEncoding(Data([0xFC]))
+    @Test func utf32IsEditable() throws {
+        let decoded = try #require(TextDecoding.decodePreservingEncoding(Data([0xFF, 0xFE, 0, 0, 0x41, 0, 0, 0])))
+        #expect(decoded.text == "A")
+        #expect(TextDecoding.encode("AB", like: decoded) == Data([0xFF, 0xFE, 0, 0, 0x41, 0, 0, 0, 0x42, 0, 0, 0]))
+        // Auch der Lesepfad für Markdown.
+        #expect(TextDecoding.decode(Data([0xFF, 0xFE, 0, 0, 0x41, 0, 0, 0])) == "A")
+    }
+
+    @Test func unrepresentable() throws {
+        let latin = try #require(TextDecoding.decodePreservingEncoding(Data([0xFC])))
         #expect(TextDecoding.encode("ü😀", like: latin) == nil)
     }
 
-    @Test func binary() {
-        #expect(TextDecoding.looksBinary(Data([0x89, 0x50, 0x00, 0x01])))
-        #expect(!TextDecoding.looksBinary(Data([0xFF, 0xFE, 0x41, 0x00])))
-        #expect(!TextDecoding.looksBinary(Data("Text".utf8)))
+    @Test func rejectsBinaryAndDamaged() {
+        let samples: [Data] = [
+            Data([0x89, 0x50, 0x00, 0x01]),
+            Data(repeating: 0x41, count: 8192) + Data(repeating: 0, count: 10_000), // Text nur am Anfang
+            Data([0xFF, 0xFE, 0x41, 0x00, 0x42]),             // UTF-16 mit halbem Zeichen
+            Data([0xFF, 0xFE, 0x00, 0xD8, 0x41, 0x00]),       // einzelnes Surrogat
+            Data([0xFF, 0xFE, 0x41, 0x00, 0x00, 0x00]),       // Nullzeichen in UTF-16
+            Data([0xFF, 0xFE, 0, 0, 0x41, 0, 0]),             // UTF-32 mit halbem Zeichen
+            Data([0xFF, 0xFE, 0, 0, 0, 0, 0x11, 0]),          // außerhalb von Unicode
+        ]
+        for data in samples { #expect(TextDecoding.decodePreservingEncoding(data) == nil, "\(Array(data.prefix(8)))") }
     }
 }
 
@@ -251,8 +308,20 @@ struct TextPreviewTests {
         #expect(output.containsHighlightableCode)
     }
 
-    @Test func plainTextKeepsLineBreaks() {
-        #expect(MarkdownRenderer.render("a\nb", as: .plain).html.contains("<br />"))
-        #expect(!MarkdownRenderer.render("a\nb", as: .markdown).html.contains("<br />"))
+    @Test func plainTextIsLiteral() {
+        let html = MarkdownRenderer.render("a   <img src=\"https://example.org/a.png\">\n  *b* &amp;\n", as: .plain).html
+        #expect(html == "<div class=\"text-file\" data-sourcepos=\"1:1-2:1\">a   &lt;img src=\"https://example.org/a.png\"&gt;\n  *b* &amp;amp;\n</div>\n")
+        #expect(MarkdownRenderer.render("", as: .plain).html.isEmpty)
+    }
+
+    @Test func lineEndingsCountAlike() throws {
+        let language = try #require(CodeLanguage.named(forFile: "a.sh"))
+        for kind in [DocumentKind.code(language), .plain] {
+            let lf = MarkdownRenderer.render("a\nb\n", as: kind).html
+            #expect(lf.contains("data-sourcepos=\"1:1-2:1\""))
+            #expect(MarkdownRenderer.render("a\r\nb\r\n", as: kind).html == lf)
+            #expect(MarkdownRenderer.render("a\r\nb", as: kind).html.contains("1:1-2:1"))
+            #expect(MarkdownRenderer.render("\n", as: kind).html.contains("1:1-1:1"))
+        }
     }
 }

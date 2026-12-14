@@ -18,8 +18,18 @@ final class TabSidebarController: NSViewController, NSTableViewDataSource, NSTab
     private let tableView = SidebarTableView()
     private let scrollView = NSScrollView()
     private var entries: [Entry] = []
-    private var windows: [NSWindow] = []
-    private var current: NSWindow?
+    /// Nur schwach: Jedes Fenster hält seine Seitenleiste, starke Verweise auf das eigene oder auf
+    /// andere Tabs hielten geschlossene Fenster samt Editor im Speicher.
+    private final class WeakWindow {
+        weak var window: NSWindow?
+        init(_ window: NSWindow) { self.window = window }
+    }
+    private var windows: [WeakWindow] = []
+    private weak var current: NSWindow?
+
+    private func window(at row: Int) -> NSWindow? {
+        windows.indices.contains(row) ? windows[row].window : nil
+    }
 
     override func loadView() {
         let background = SidebarBackgroundView(frame: NSRect(x: 0, y: 0, width: 200, height: 760))
@@ -95,13 +105,14 @@ final class TabSidebarController: NSViewController, NSTableViewDataSource, NSTab
         }
         // Die eigene Seitenleiste ist nur zu sehen, wenn das eigene Fenster der aktive Tab ist.
         let newCurrent = window ?? own
-        guard newEntries != entries || newCurrent !== current else { return }
-        let contentChanged = newEntries != entries
+        // Auch die Fenster selbst vergleichen: Ein neues kann die Adresse eines geschlossenen haben.
+        let contentChanged = newEntries != entries || !windows.elementsEqual(newWindows) { $0.window === $1 }
+        guard contentChanged || newCurrent !== current else { return }
         entries = newEntries
-        windows = newWindows
+        windows = newWindows.map(WeakWindow.init)
         current = newCurrent
         if contentChanged { tableView.reloadData() }
-        if let row = windows.firstIndex(where: { $0 === newCurrent }) {
+        if let row = newWindows.firstIndex(where: { $0 === newCurrent }) {
             tableView.selectRowIndexes([row], byExtendingSelection: false)
             tableView.scrollRowToVisible(row)
         }
@@ -115,8 +126,7 @@ final class TabSidebarController: NSViewController, NSTableViewDataSource, NSTab
     // MARK: Bedienung
 
     @objc private func rowClicked(_ sender: Any?) {
-        guard windows.indices.contains(tableView.clickedRow) else { return }
-        let window = windows[tableView.clickedRow]
+        guard let window = window(at: tableView.clickedRow) else { return }
         if window !== view.window { TabCoordinator.shared.select(window) }
     }
 
@@ -128,22 +138,21 @@ final class TabSidebarController: NSViewController, NSTableViewDataSource, NSTab
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        guard windows.indices.contains(tableView.clickedRow) else { return }
-        let window = windows[tableView.clickedRow]
+        guard let window = window(at: tableView.clickedRow) else { return }
         for (title, action) in [("Tab schließen", #selector(closeFromMenu(_:))), ("Tab in neues Fenster bewegen", #selector(detachFromMenu(_:)))] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = self
-            item.representedObject = window
+            item.representedObject = WeakWindow(window)
             menu.addItem(item)
         }
     }
 
     @objc private func closeFromMenu(_ sender: NSMenuItem) {
-        if let window = sender.representedObject as? NSWindow { close(window) }
+        if let window = (sender.representedObject as? WeakWindow)?.window { close(window) }
     }
 
     @objc private func detachFromMenu(_ sender: NSMenuItem) {
-        guard let window = sender.representedObject as? NSWindow, let frame = view.window?.frame else { return }
+        guard let window = (sender.representedObject as? WeakWindow)?.window, let frame = view.window?.frame else { return }
         TabCoordinator.shared.detach(window, at: NSPoint(x: frame.minX + 106, y: frame.maxY - 46))
     }
 
@@ -163,7 +172,7 @@ final class TabSidebarController: NSViewController, NSTableViewDataSource, NSTab
         let cell = tableView.makeView(withIdentifier: id, owner: nil) as? SidebarTabCell ?? SidebarTabCell()
         cell.identifier = id
         let entry = entries[row]
-        let window = windows[row]
+        let window = window(at: row)
         cell.configure(title: entry.title, path: entry.path, isEdited: entry.isEdited) { [weak self, weak window] in
             if let window { self?.close(window) }
         }
@@ -186,7 +195,7 @@ final class TabSidebarController: NSViewController, NSTableViewDataSource, NSTab
         _ tableView: NSTableView, draggingSession session: NSDraggingSession,
         willBeginAt screenPoint: NSPoint, forRowIndexes rowIndexes: IndexSet
     ) {
-        Self.draggedWindow = rowIndexes.first.flatMap { windows.indices.contains($0) ? windows[$0] : nil }
+        Self.draggedWindow = rowIndexes.first.flatMap(window(at:))
         session.animatesToStartingPositionsOnCancelOrFail = windows.count == 1
     }
 

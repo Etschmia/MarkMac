@@ -52,6 +52,9 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
         content.onModeChange = { [weak self] mode in
             self?.viewModeGroup?.selectedIndex = mode.rawValue
         }
+        content.onRenderPlainText = { [weak self] in
+            (self?.document as? MarkdownDocument)?.recognizeMarkdown()
+        }
     }
 
     @available(*, unavailable)

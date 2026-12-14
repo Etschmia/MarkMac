@@ -20,40 +20,54 @@ public enum MarkdownRenderer {
         cmark_gfm_core_extensions_ensure_registered()
     }()
 
-    /// Vorschau je nach Inhalt: Markdown, Text mit seinen Zeilenumbrüchen oder ein Codeblock.
+    /// Vorschau je nach Inhalt: Markdown, der Text Zeichen für Zeichen oder ein Codeblock.
     public static func render(_ text: String, as kind: DocumentKind) -> Output {
         switch kind {
         case .markdown: render(text)
-        case .plain: render(text, hardBreaks: true)
+        case .plain: renderPlain(text)
         case .code(let language): renderCode(text, language: language)
         }
     }
 
-    /// Ein ganzer Quelltext als ein Codeblock. `data-sourcepos` umfasst alle Zeilen,
-    /// damit der synchrone Bildlauf wie bei Markdown funktioniert.
+    /// Einfacher Text ist kein HTML: Tags bleiben sichtbar und laden nichts nach. Abstände und
+    /// Zeilenumbrüche erhält das Stylesheet.
+    static func renderPlain(_ text: String) -> Output {
+        let html = text.isEmpty ? "" : "<div class=\"text-file\" \(sourcePosition(of: text))>\(escaped(text))</div>\n"
+        return Output(html: html, containsMermaid: false, containsHighlightableCode: false)
+    }
+
+    /// Ein ganzer Quelltext als ein Codeblock.
     static func renderCode(_ text: String, language: CodeLanguage) -> Output {
         guard !text.isEmpty else { return Output(html: "", containsMermaid: false, containsHighlightableCode: false) }
-        let escaped = text
-            .replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-        let lines = LineIndex(text.hasSuffix("\n") ? String(text.dropLast()) : text).lineCount
         return Output(
-            html: "<pre class=\"source\" data-sourcepos=\"1:1-\(lines):1\"><code class=\"language-\(language.name)\">\(escaped)</code></pre>\n",
+            html: "<pre class=\"source\" \(sourcePosition(of: text))><code class=\"language-\(language.name)\">\(escaped(text))</code></pre>\n",
             containsMermaid: false,
             containsHighlightableCode: true
         )
     }
 
-    /// - Parameter hardBreaks: Zeilenumbrüche im Text bleiben Zeilenumbrüche.
+    private static func escaped(_ text: String) -> String {
+        text.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\r\n", with: "\n")
+    }
+
+    /// `data-sourcepos` über alle Zeilen, damit der synchrone Bildlauf wie bei Markdown
+    /// funktioniert. Der letzte Umbruch beginnt keine weitere Zeile. UTF-8 statt `hasSuffix`:
+    /// Für Swift ist CRLF ein einziges Zeichen.
+    private static func sourcePosition(of text: String) -> String {
+        let lines = LineIndex(text).lineCount - (text.utf8.last == 0x0A ? 1 : 0)
+        return "data-sourcepos=\"1:1-\(lines):1\""
+    }
+
     /// - Parameter sourcePositions: schreibt `data-sourcepos="Zeile:Spalte-Zeile:Spalte"` an
     ///   jeden Block; die Vorschau nutzt das für den synchronen Bildlauf.
-    public static func render(_ markdown: String, sourcePositions: Bool = true, hardBreaks: Bool = false) -> Output {
+    public static func render(_ markdown: String, sourcePositions: Bool = true) -> Output {
         _ = registerExtensions
 
         var options = CMARK_OPT_UNSAFE | CMARK_OPT_FOOTNOTES
         if sourcePositions { options |= CMARK_OPT_SOURCEPOS }
-        if hardBreaks { options |= CMARK_OPT_HARDBREAKS }
 
         guard let parser = cmark_parser_new(options) else {
             return Output(html: "", containsMermaid: false, containsHighlightableCode: false)

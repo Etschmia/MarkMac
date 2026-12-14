@@ -261,25 +261,43 @@ private struct Lexer {
         }
     }
 
+    /// Klammerpaare ab `start` bis zum Zeilenende: zu jeder öffnenden Klammer das Ende ihres
+    /// Paars (relativ zu `start`), sonst 0.
+    private struct BracketLine {
+        let start: Int
+        let ends: [Int32]
+    }
+    /// Je öffnender Klammer die zuletzt untersuchte Zeile.
+    private var bracketLines: [UInt16: BracketLine] = [:]
+
+    /// Ende des Klammerpaars, das bei `start` beginnt, sofern es in derselben Zeile schließt.
+    /// Die Paare einer Zeile werden nur einmal ermittelt, sonst liefe jedes offene `${` bis zum Zeilenende.
+    private mutating func bracketEnd(_ start: Int, close: UInt16) -> Int? {
+        let open = s[start]
+        func end(in line: BracketLine) -> Int? {
+            let end = line.ends[start - line.start]
+            return end > 0 ? line.start + Int(end) : nil
+        }
+        if let line = bracketLines[open], start >= line.start, start < line.start + line.ends.count { return end(in: line) }
+        var ends = [Int32](repeating: 0, count: lineEnd(start) - start)
+        var stack: [Int] = []
+        for k in ends.indices {
+            if s[start + k] == open { stack.append(k) }
+            if s[start + k] == close, let begin = stack.popLast() { ends[begin] = Int32(k + 1) }
+        }
+        let line = BracketLine(start: start, ends: ends)
+        bracketLines[open] = line
+        return end(in: line)
+    }
+
     /// Ende einer Variablen, die bei `start` mit `$` beginnt.
-    func variableEnd(_ start: Int) -> Int? {
+    mutating func variableEnd(_ start: Int) -> Int? {
         let next = at(start + 1)
         if next.isWordStart {
             return wordEnd(start + 1)
         }
         if next == ch("{") || (language.parenVariables && next == ch("(")) {
-            let close = next == ch("{") ? ch("}") : ch(")")
-            var level = 0
-            var k = start + 1
-            while k < n, !s[k].isNewline {
-                if s[k] == next { level += 1 }
-                if s[k] == close {
-                    level -= 1
-                    if level == 0 { return k + 1 }
-                }
-                k += 1
-            }
-            return nil
+            return bracketEnd(start + 1, close: next == ch("{") ? ch("}") : ch(")"))
         }
         if next.isDigit || "@*#?$!-<^".utf16.contains(next) { return start + 2 }
         return nil
@@ -350,6 +368,8 @@ private struct Lexer {
         if matches([ch("#"), ch("!")], at: 0) {
             i = lineEnd(0)
             add(.comment, 0, i)
+        } else if language.lineStartKeys {
+            makeTarget()
         }
         while i < n {
             let c = s[i]
@@ -411,8 +431,10 @@ private struct Lexer {
 
     private mutating func regexLiteral() -> Bool {
         // `</div>` und `<br />` in JSX sind keine regulären Ausdrücke.
-        guard at(i - 1) != ch("<"), at(i + 1) != ch(">"), !at(i + 1).isSpace else { return false }
+        guard at(i - 1) != ch("<"), at(i + 1) != ch(">"), !at(i + 1).isSpace, budget > 0 else { return false }
         var k = i + 1
+        let start = i
+        defer { budget -= k - start }
         var inClass = false
         while k < n, !s[k].isNewline {
             let c = s[k]

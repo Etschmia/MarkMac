@@ -31,6 +31,13 @@ final class MarkdownDocument: NSDocument {
         for controller in editorWindowControllers { controller.documentKindDidChange(new) }
     }
 
+    /// Wer in eine einfache Textdatei Markdown schreibt, bekommt es auch gerendert.
+    func recognizeMarkdown() {
+        guard kind == .plain, DocumentKind.looksLikeMarkdown(currentText) else { return }
+        kind = .markdown
+        for controller in editorWindowControllers { controller.documentKindDidChange(kind) }
+    }
+
     /// Vorgeschlagener Name für importierte, noch ungespeicherte Dokumente.
     var draftName: String?
 
@@ -113,14 +120,14 @@ final class MarkdownDocument: NSDocument {
         if let format = fileURL.flatMap({ ImportFormat(fileExtension: $0.pathExtension) }) {
             text = Importer.markdown(from: data, format: format)
         } else if typeName == Self.plainTextType {
-            guard !TextDecoding.looksBinary(data) else {
+            guard let decoded = TextDecoding.decodePreservingEncoding(data) else {
                 throw CocoaError(.fileReadCorruptFile, userInfo: [
                     NSLocalizedDescriptionKey: "„\(fileURL?.lastPathComponent ?? "Die Datei")“ ist keine Textdatei.",
                     NSLocalizedRecoverySuggestionErrorKey: "Mark öffnet Markdown, HTML, Textile und alle Arten von reinem Text.",
                 ])
             }
-            fileEncoding = TextDecoding.decodePreservingEncoding(data)
-            text = fileEncoding.text
+            text = decoded.text
+            fileEncoding = decoded
             fileEncoding.text = ""
         } else {
             text = TextDecoding.decode(data)
@@ -176,6 +183,7 @@ final class MarkdownDocument: NSDocument {
 
     @IBAction func exportHTML(_ sender: Any?) {
         guard let window = windowControllers.first?.window else { return }
+        recognizeMarkdown()
         let panel = NSSavePanel()
         panel.title = "Als HTML exportieren"
         panel.prompt = "Exportieren"
@@ -213,6 +221,7 @@ final class MarkdownDocument: NSDocument {
     /// Druckt die gerenderte Vorschau (immer hell), nicht den Markdown-Quelltext.
     override func printDocument(_ sender: Any?) {
         guard let window = windowControllers.first?.window else { return }
+        recognizeMarkdown()
         let markdown = currentText
         Task { @MainActor in
             let renderer = OffscreenRenderer()

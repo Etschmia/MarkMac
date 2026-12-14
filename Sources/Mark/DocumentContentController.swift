@@ -54,11 +54,17 @@ final class DocumentContentController: NSSplitViewController {
     /// Übernimmt Text und Art eines Dokuments. Enthält es kein Markdown, bleibt die Vorschau
     /// zunächst ausgeblendet; über „Darstellung“ lässt sie sich jederzeit einblenden.
     func show(_ document: MarkdownDocument) {
+        if document.kind != .markdown {
+            // Vor dem Einsetzen des Textes, sonst rendert die Vorschau ihn noch unsichtbar.
+            editor.kind = document.kind
+            if isViewLoaded { setMode(.editor, animated: false) } else { mode = .editor }
+        }
         editor.setText(document.text, kind: document.kind)
         documentURL = document.resourceURL
-        guard document.kind != .markdown else { return }
-        if isViewLoaded { setMode(.editor, animated: false) } else { mode = .editor }
     }
+
+    /// Vor dem Rendern von einfachem Text: Gelegenheit, inzwischen geschriebenes Markdown zu erkennen.
+    var onRenderPlainText: (() -> Void)?
 
     func kindDidChange(_ kind: DocumentKind) {
         guard kind != editor.kind else { return }
@@ -166,7 +172,9 @@ final class DocumentContentController: NSSplitViewController {
             previewItem.isCollapsed = previewCollapsed
         }
         if mode == .split && needsDividerPosition { view.needsLayout = true }
-        if mode != .editor {
+        if mode == .editor {
+            cancelRendering()
+        } else {
             preview.activate()
             renderNow()
         }
@@ -192,12 +200,22 @@ final class DocumentContentController: NSSplitViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.debounce, execute: work)
     }
 
-    func renderNow() {
+    /// Verwirft geplante Aufträge und das Ergebnis eines laufenden.
+    private func cancelRendering() {
         renderWork?.cancel()
         renderWork = nil
+        renderGeneration += 1
+    }
+
+    func renderNow() {
+        cancelRendering()
+        if editor.kind == .plain {
+            onRenderPlainText?()
+            // `kindDidChange` hat dann schon neu gerendert.
+            guard editor.kind == .plain else { return }
+        }
         let text = editor.text
         let kind = editor.kind
-        renderGeneration += 1
         let generation = renderGeneration
         renderQueue.async { [weak self] in
             let output = MarkdownRenderer.render(text, as: kind)
