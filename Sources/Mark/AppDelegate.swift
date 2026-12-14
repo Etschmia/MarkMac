@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSApp.mainMenu = MainMenu.build()
         // Tabs: „Bevorzugt" folgt der Systemeinstellung, die Tab-Befehle sind immer im Fenstermenü.
         NSWindow.allowsAutomaticWindowTabbing = true
+        TabCoordinator.shared.start()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -38,6 +39,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         Preferences.shared.appearance = setting
     }
 
+    @objc func setTabPlacement(_ sender: Any?) {
+        guard let item = sender as? NSMenuItem, let placement = TabPlacement(rawValue: item.tag) else { return }
+        Preferences.shared.tabPlacement = placement
+    }
+
     /// „Hilfe › Markdown-Kurzreferenz": öffnet die mitgelieferte Übersicht als neues Dokument.
     @objc func showQuickReference(_ sender: Any?) {
         guard let url = Bundle.main.url(forResource: "Kurzreferenz", withExtension: "md"),
@@ -54,6 +60,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(setAppearanceSetting(_:)) {
             item.state = item.tag == Preferences.shared.appearance.rawValue ? .on : .off
+        }
+        if item.action == #selector(setTabPlacement(_:)) {
+            item.state = item.tag == Preferences.shared.tabPlacement.rawValue ? .on : .off
         }
         if item.action == #selector(toggleStatusBar(_:)) {
             item.title = StatusBarSetting.isVisible ? "Statusleiste ausblenden" : "Statusleiste einblenden"

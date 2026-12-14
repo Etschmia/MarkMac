@@ -123,6 +123,8 @@ pre {
   overflow-x: auto;
   line-height: 1.5;
 }
+/* Vorschau einer Quelltextdatei: lange Zeilen umbrechen, beim Drucken über Seiten laufen lassen. */
+pre.source { white-space: pre-wrap; overflow-wrap: anywhere; }
 pre code { font-size: 1em; color: var(--mark-text); background: none; padding: 0; }
 kbd {
   border: 1px solid var(--mark-border);
@@ -193,4 +195,5 @@ sup a, .footnote-backref { border-bottom: none; }
 @media print {
   .markdown-body { max-width: none; padding: 0; }
   pre, table, blockquote, img, .mermaid-diagram { break-inside: avoid; }
+  pre.source { break-inside: auto; }
 }

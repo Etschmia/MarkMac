@@ -18,14 +18,14 @@ final class OffscreenRenderer: NSObject, WKNavigationDelegate {
         webView.navigationDelegate = self
     }
 
-    /// Rendert Markdown und liefert den Inhalt von `<main>` (ohne Seitenrahmen).
+    /// Rendert den Text je nach Art des Dokuments und liefert den Inhalt von `<main>` (ohne Seitenrahmen).
     /// Mit `exportURL` werden relative Verweise auf den Ordner der Zieldatei umgerechnet.
-    func render(markdown: String, documentURL: URL?, exportURL: URL? = nil) async throws -> String {
+    func render(markdown: String, kind: DocumentKind, documentURL: URL?, exportURL: URL? = nil) async throws -> String {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             loadContinuation = continuation
             webView.load(URLRequest(url: URL(string: "mark://app/preview.html")!))
         }
-        let output = MarkdownRenderer.render(markdown)
+        let output = MarkdownRenderer.render(markdown, as: kind)
         let script = """
         Mark.setPalette(css);
         Mark.setAppearance("light");

@@ -52,24 +52,34 @@ final class Preferences {
         static let appearance = "MarkAppearance"
         static let editorZoom = "MarkEditorZoom"
         static let previewZoom = "MarkPreviewZoom"
+        static let tabPlacement = "MarkTabPlacement"
+        static let sidebarWidth = "MarkTabSidebarWidth"
     }
 
     static let editorZoomDidChange = Notification.Name("MarkEditorZoomDidChange")
     static let previewZoomDidChange = Notification.Name("MarkPreviewZoomDidChange")
+    static let tabPlacementDidChange = Notification.Name("MarkTabPlacementDidChange")
+    static let sidebarWidthDidChange = Notification.Name("MarkTabSidebarWidthDidChange")
 
     private let defaults = UserDefaults.standard
     private var lastAppearance: AppearanceSetting
     private var lastEditorZoom: Double
     private var lastPreviewZoom: Double
+    private var lastTabPlacement: TabPlacement
+    private var lastSidebarWidth: Double
 
     private init() {
-        defaults.register(defaults: [Key.appearance: 0, Key.editorZoom: 1.0, Key.previewZoom: 1.0])
+        defaults.register(defaults: [Key.appearance: 0, Key.editorZoom: 1.0, Key.previewZoom: 1.0, Key.sidebarWidth: 200.0])
         lastAppearance = .system
         lastEditorZoom = 1
         lastPreviewZoom = 1
+        lastTabPlacement = .top
+        lastSidebarWidth = 0
         lastAppearance = appearance
         lastEditorZoom = editorZoom
         lastPreviewZoom = previewZoom
+        lastTabPlacement = tabPlacement
+        lastSidebarWidth = sidebarWidth
         NotificationCenter.default.addObserver(
             self, selector: #selector(defaultsDidChange), name: UserDefaults.didChangeNotification, object: defaults
         )
@@ -88,6 +98,17 @@ final class Preferences {
     var previewZoom: Double {
         get { ZoomLevel.clamp(defaults.double(forKey: Key.previewZoom)) }
         set { defaults.set(ZoomLevel.clamp(newValue), forKey: Key.previewZoom) }
+    }
+
+    /// Tabs oben in der Tab-Leiste oder in einer Seitenleiste.
+    var tabPlacement: TabPlacement {
+        get { TabPlacement(rawValue: defaults.integer(forKey: Key.tabPlacement)) ?? .top }
+        set { defaults.set(newValue.rawValue, forKey: Key.tabPlacement) }
+    }
+
+    var sidebarWidth: Double {
+        get { defaults.double(forKey: Key.sidebarWidth) }
+        set { defaults.set(newValue, forKey: Key.sidebarWidth) }
     }
 
     /// Erscheinungsbild auf die ganze App anwenden (beim Start und nach Änderungen).
@@ -112,6 +133,14 @@ final class Preferences {
         if previewZoom != lastPreviewZoom {
             lastPreviewZoom = previewZoom
             NotificationCenter.default.post(name: Self.previewZoomDidChange, object: self)
+        }
+        if tabPlacement != lastTabPlacement {
+            lastTabPlacement = tabPlacement
+            NotificationCenter.default.post(name: Self.tabPlacementDidChange, object: self)
+        }
+        if sidebarWidth != lastSidebarWidth {
+            lastSidebarWidth = sidebarWidth
+            NotificationCenter.default.post(name: Self.sidebarWidthDidChange, object: self)
         }
     }
 }

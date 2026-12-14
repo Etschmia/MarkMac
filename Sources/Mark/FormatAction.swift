@@ -136,7 +136,7 @@ extension MarkTextView {
     }
 
     func perform(_ action: FormatAction) {
-        guard isEditable, let storage = textStorage else { return }
+        guard isEditable, allowsMarkdownFormatting, let storage = textStorage else { return }
         let edit = action.edit(in: string as NSString, selection: selectedRange(), clipboardURL: Self.clipboardURL())
         breakUndoCoalescing()
         guard shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return }

@@ -1,15 +1,21 @@
 import AppKit
 import MarkCore
 
-/// Wendet die Tokens aus `MarkdownSyntax` dezent auf den Textspeicher an.
-/// Nach einer Bearbeitung wird nur der betroffene Absatz neu eingefärbt, außer die
-/// Struktur der Codeblöcke hat sich geändert – dann das ganze Dokument.
+/// Wendet die Tokens aus `MarkdownSyntax` bzw. `CodeSyntax` dezent auf den Textspeicher an.
+/// Nach einer Bearbeitung wird bei Markdown nur der betroffene Absatz neu eingefärbt, außer die
+/// Struktur der Codeblöcke hat sich geändert – dann das ganze Dokument. Bei Quelltext reicht
+/// der Bereich so weit, wie sich Tokens geändert haben.
 final class EditorHighlighter: NSObject, NSTextStorageDelegate {
     var fonts = Theme.EditorFonts(size: Theme.baseEditorFontSize) {
         didSet { paragraphStyle = Self.makeParagraphStyle(for: fonts.regular) }
     }
     private(set) lazy var paragraphStyle = Self.makeParagraphStyle(for: fonts.regular)
+    /// Was der Editor zeigt. Nach einer Änderung muss `highlightAll` folgen.
+    var kind: DocumentKind = .markdown
     private var fenceLineCount = 0
+    private var codeTokens: [CodeSyntax.Token] = []
+    /// Größere Quelltexte bleiben ungefärbt, damit das Tippen flüssig bleibt.
+    private static let maxCodeLength = 1_500_000
     private var isApplying = false
 
     static func makeParagraphStyle(for font: NSFont) -> NSParagraphStyle {
@@ -29,8 +35,20 @@ final class EditorHighlighter: NSObject, NSTextStorageDelegate {
 
     /// Alles neu einfärben (Laden, Zoom, Erscheinungsbild).
     func highlightAll(_ storage: NSTextStorage) {
-        fenceLineCount = MarkdownSyntax.fenceLineCount(in: storage.string as NSString)
-        apply(storage, range: NSRange(location: 0, length: storage.length))
+        let full = NSRange(location: 0, length: storage.length)
+        codeTokens = []
+        switch kind {
+        case .markdown:
+            fenceLineCount = MarkdownSyntax.fenceLineCount(in: storage.string as NSString)
+            apply(storage, range: full)
+        case .plain:
+            reset(storage, range: full)
+        case .code(let language):
+            if storage.length <= Self.maxCodeLength {
+                codeTokens = CodeSyntax.tokens(in: storage.string as NSString, language: language)
+            }
+            applyCode(storage, range: full)
+        }
     }
 
     /// Nach einem Zoom: nur die Schriften austauschen, ohne neu zu analysieren.
@@ -62,12 +80,58 @@ final class EditorHighlighter: NSObject, NSTextStorageDelegate {
     ) {
         guard editedMask.contains(.editedCharacters), !isApplying else { return }
         let text = textStorage.string as NSString
+        switch kind {
+        case .markdown:
+            break
+        case .plain:
+            return reset(textStorage, range: text.lineRange(for: editedRange))
+        case .code(let language):
+            let old = codeTokens
+            codeTokens = textStorage.length <= Self.maxCodeLength ? CodeSyntax.tokens(in: text, language: language) : []
+            let changed = CodeSyntax.changedRange(old: old, new: codeTokens, edited: editedRange, delta: delta)
+            let target = NSUnionRange(changed, text.lineRange(for: editedRange))
+            return applyCode(textStorage, range: NSIntersectionRange(target, NSRange(location: 0, length: text.length)))
+        }
         let fences = MarkdownSyntax.fenceLineCount(in: text)
         if fences != fenceLineCount {
             fenceLineCount = fences
             apply(textStorage, range: NSRange(location: 0, length: textStorage.length))
         } else {
             apply(textStorage, range: text.lineRange(for: editedRange))
+        }
+    }
+
+    /// Nur Grundschrift und -farbe, ohne Hervorhebung.
+    private func reset(_ storage: NSTextStorage, range: NSRange) {
+        isApplying = true
+        defer { isApplying = false }
+        storage.setAttributes(baseAttributes, range: range)
+    }
+
+    private func applyCode(_ storage: NSTextStorage, range: NSRange) {
+        isApplying = true
+        defer { isApplying = false }
+        storage.beginEditing()
+        storage.setAttributes(baseAttributes, range: range)
+        for token in codeTokens {
+            if token.range.location >= NSMaxRange(range) { break }
+            let r = NSIntersectionRange(token.range, range)
+            guard r.length > 0 else { continue }
+            storage.addAttribute(.foregroundColor, value: Theme.color(Self.role(for: token.kind)), range: r)
+        }
+        storage.endEditing()
+    }
+
+    /// Farben für Quelltext: die des Markdown-Editors, dazu nur Grün für Zeichenketten und
+    /// Ocker für Zahlen und Konstanten.
+    private static func role(for kind: CodeSyntax.Kind) -> Palette.Role {
+        switch kind {
+        case .comment: .muted
+        case .keyword, .deleted: .link
+        case .variable: .code
+        case .type, .key: .synAttribute
+        case .string, .inserted: .synString
+        case .number, .constant: .synNumber
         }
     }
 

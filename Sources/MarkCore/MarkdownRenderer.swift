@@ -20,13 +20,40 @@ public enum MarkdownRenderer {
         cmark_gfm_core_extensions_ensure_registered()
     }()
 
+    /// Vorschau je nach Inhalt: Markdown, Text mit seinen Zeilenumbrüchen oder ein Codeblock.
+    public static func render(_ text: String, as kind: DocumentKind) -> Output {
+        switch kind {
+        case .markdown: render(text)
+        case .plain: render(text, hardBreaks: true)
+        case .code(let language): renderCode(text, language: language)
+        }
+    }
+
+    /// Ein ganzer Quelltext als ein Codeblock. `data-sourcepos` umfasst alle Zeilen,
+    /// damit der synchrone Bildlauf wie bei Markdown funktioniert.
+    static func renderCode(_ text: String, language: CodeLanguage) -> Output {
+        guard !text.isEmpty else { return Output(html: "", containsMermaid: false, containsHighlightableCode: false) }
+        let escaped = text
+            .replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+        let lines = LineIndex(text.hasSuffix("\n") ? String(text.dropLast()) : text).lineCount
+        return Output(
+            html: "<pre class=\"source\" data-sourcepos=\"1:1-\(lines):1\"><code class=\"language-\(language.name)\">\(escaped)</code></pre>\n",
+            containsMermaid: false,
+            containsHighlightableCode: true
+        )
+    }
+
+    /// - Parameter hardBreaks: Zeilenumbrüche im Text bleiben Zeilenumbrüche.
     /// - Parameter sourcePositions: schreibt `data-sourcepos="Zeile:Spalte-Zeile:Spalte"` an
     ///   jeden Block; die Vorschau nutzt das für den synchronen Bildlauf.
-    public static func render(_ markdown: String, sourcePositions: Bool = true) -> Output {
+    public static func render(_ markdown: String, sourcePositions: Bool = true, hardBreaks: Bool = false) -> Output {
         _ = registerExtensions
 
         var options = CMARK_OPT_UNSAFE | CMARK_OPT_FOOTNOTES
         if sourcePositions { options |= CMARK_OPT_SOURCEPOS }
+        if hardBreaks { options |= CMARK_OPT_HARDBREAKS }
 
         guard let parser = cmark_parser_new(options) else {
             return Output(html: "", containsMermaid: false, containsHighlightableCode: false)

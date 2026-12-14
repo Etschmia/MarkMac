@@ -5,6 +5,24 @@ import UniformTypeIdentifiers
 /// Fängt das Öffnen von HTML- und Textile-Dateien ab: Sie werden nach Markdown konvertiert
 /// und als neues, ungespeichertes Dokument geöffnet. Die Originaldatei bleibt unberührt.
 final class MarkDocumentController: NSDocumentController {
+    /// Alles außer Markdown und den Importformaten gilt als Text, auch mit unbekannter Endung.
+    /// Das System hält z. B. `.ts` für Video; ob es wirklich Text ist, prüft das Dokument beim Lesen.
+    override func typeForContents(of url: URL) throws -> String {
+        if DocumentKind.isMarkdownFile(url.lastPathComponent) { return MarkdownDocument.markdownType }
+        if ImportFormat(fileExtension: url.pathExtension) != nil { return try super.typeForContents(of: url) }
+        if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+            return try super.typeForContents(of: url)
+        }
+        return MarkdownDocument.plainTextType
+    }
+
+    /// Der Öffnen-Dialog zeigt alle Dateien wählbar, nicht nur bekannte Endungen.
+    override func beginOpenPanel(
+        _ openPanel: NSOpenPanel, forTypes inTypes: [String]?, completionHandler: @escaping (Int) -> Void
+    ) {
+        super.beginOpenPanel(openPanel, forTypes: nil, completionHandler: completionHandler)
+    }
+
     override func openDocument(
         withContentsOf url: URL,
         display displayDocument: Bool,

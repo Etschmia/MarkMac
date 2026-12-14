@@ -87,6 +87,73 @@
 			<key>NSDocumentClass</key>
 			<string>MarkdownDocument</string>
 		</dict>
+		<!-- Reiner Text und Quelltext: wird bearbeitet und gespeichert. Rang „Alternate“:
+		     Mark drängt sich nicht als Standardprogramm auf. -->
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Textdokument</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.plain-text</string>
+				<string>public.source-code</string>
+				<string>public.script</string>
+				<string>public.json</string>
+				<string>public.xml</string>
+				<string>public.yaml</string>
+				<string>public.css</string>
+				<string>public.log</string>
+				<string>public.comma-separated-values-text</string>
+				<string>com.netscape.javascript-source</string>
+				<string>public.make-source</string>
+				<string>public.patch-file</string>
+			</array>
+			<key>NSDocumentClass</key>
+			<string>MarkdownDocument</string>
+		</dict>
+		<!-- Endungen ohne eigenen Typ im System. `.ts` gilt dort als Video. -->
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Quelltext</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>ts</string>
+				<string>tsx</string>
+				<string>jsx</string>
+				<string>mts</string>
+				<string>cts</string>
+				<string>sql</string>
+				<string>toml</string>
+				<string>ini</string>
+				<string>conf</string>
+				<string>cfg</string>
+				<string>env</string>
+				<string>properties</string>
+				<string>go</string>
+				<string>rs</string>
+				<string>kt</string>
+				<string>kts</string>
+				<string>cs</string>
+				<string>lua</string>
+				<string>scss</string>
+				<string>less</string>
+				<string>vue</string>
+				<string>svelte</string>
+				<string>ps1</string>
+				<string>tf</string>
+				<string>diff</string>
+				<string>dockerfile</string>
+			</array>
+			<key>NSDocumentClass</key>
+			<string>MarkdownDocument</string>
+		</dict>
 	</array>
 
 	<key>UTImportedTypeDeclarations</key>

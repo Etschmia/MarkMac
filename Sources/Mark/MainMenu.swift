@@ -169,6 +169,13 @@ enum MainMenu {
         menu.addItem(item("Verkleinern", #selector(DocumentWindowController.zoomOutPane(_:)), "-"))
         menu.addItem(item("Originalgröße", #selector(DocumentWindowController.resetPaneZoom(_:)), "0"))
         menu.addItem(.separator())
+        let tabs = NSMenu(title: "Tabs")
+        for placement in TabPlacement.allCases {
+            let entry = item(placement.title, #selector(AppDelegate.setTabPlacement(_:)))
+            entry.tag = placement.rawValue
+            tabs.addItem(entry)
+        }
+        menu.addItem(submenuItem(tabs))
         let appearance = NSMenu(title: "Erscheinungsbild")
         for setting in AppearanceSetting.allCases {
             let entry = item(setting.title, #selector(AppDelegate.setAppearanceSetting(_:)))

@@ -51,6 +51,21 @@ final class DocumentContentController: NSSplitViewController {
         didSet { preview.documentURL = documentURL }
     }
 
+    /// Übernimmt Text und Art eines Dokuments. Enthält es kein Markdown, bleibt die Vorschau
+    /// zunächst ausgeblendet; über „Darstellung“ lässt sie sich jederzeit einblenden.
+    func show(_ document: MarkdownDocument) {
+        editor.setText(document.text, kind: document.kind)
+        documentURL = document.resourceURL
+        guard document.kind != .markdown else { return }
+        if isViewLoaded { setMode(.editor, animated: false) } else { mode = .editor }
+    }
+
+    func kindDidChange(_ kind: DocumentKind) {
+        guard kind != editor.kind else { return }
+        editor.kind = kind
+        if mode != .editor { renderNow() }
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         splitView.isVertical = true
@@ -65,7 +80,6 @@ final class DocumentContentController: NSSplitViewController {
         previewItem.canCollapse = true
         addSplitViewItem(editorItem)
         addSplitViewItem(previewItem)
-        splitView.autosaveName = Self.splitAutosaveName
 
         editor.onTextChange = { [weak self] in self?.scheduleRender() }
         editor.onScroll = { [weak self] line in
@@ -80,18 +94,46 @@ final class DocumentContentController: NSSplitViewController {
         apply(mode, animated: false)
     }
 
-    private static let splitAutosaveName = "MarkEditorPreviewSplit"
-    private var didInitialLayout = false
+    // MARK: Aufteilung
 
-    override func viewDidAppear() {
-        super.viewDidAppear()
-        guard !didInitialLayout else { return }
-        didInitialLayout = true
-        // Beim allerersten Start hälftig teilen; danach merkt sich NSSplitView die Position.
-        let key = "NSSplitView Subview Frames \(Self.splitAutosaveName)"
-        if UserDefaults.standard.object(forKey: key) == nil, mode == .split {
-            splitView.setPosition(splitView.bounds.width / 2, ofDividerAt: 0)
+    /// Die Aufteilung muss beim nächsten Layout (neu) gesetzt werden.
+    private var needsDividerPosition = true
+
+    /// Anteil des Editors an der Breite. Selbst gemerkt statt per `autosaveName`: Das speichert
+    /// auch eingeklappte Bereiche, und jede Textdatei ohne Vorschau würde die Aufteilung verstellen.
+    private static var editorFraction: CGFloat {
+        get {
+            let defaults = UserDefaults.standard
+            if let saved = defaults.object(forKey: "MarkEditorFraction") as? Double { return CGFloat(saved) }
+            // Position aus Versionen bis 0.1.0 übernehmen.
+            let frames = defaults.stringArray(forKey: "NSSplitView Subview Frames MarkEditorPreviewSplit") ?? []
+            let parts = frames.map { $0.components(separatedBy: ", ") }
+            guard parts.count == 2, parts.allSatisfy({ $0.count == 6 && $0[4] == "NO" }),
+                  let editor = Double(parts[0][2]), let preview = Double(parts[1][2]), editor > 0, preview > 0
+            else { return 0.5 }
+            return CGFloat(editor / (editor + preview))
         }
+        set { UserDefaults.standard.set(Double(newValue), forKey: "MarkEditorFraction") }
+    }
+
+    func resetDividerPosition() {
+        needsDividerPosition = true
+        view.needsLayout = true
+    }
+
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        guard needsDividerPosition, mode == .split, splitView.bounds.width > 0 else { return }
+        needsDividerPosition = false
+        splitView.setPosition((splitView.bounds.width * Self.editorFraction).rounded(), ofDividerAt: 0)
+    }
+
+    override func splitViewDidResizeSubviews(_ notification: Notification) {
+        super.splitViewDidResizeSubviews(notification)
+        // Nur merken, wenn der Nutzer den Teiler zieht.
+        guard notification.userInfo?["NSSplitViewDividerIndex"] != nil, NSApp.currentEvent?.type == .leftMouseDragged,
+              mode == .split, !editorItem.isCollapsed, !previewItem.isCollapsed, splitView.bounds.width > 0 else { return }
+        Self.editorFraction = splitView.arrangedSubviews[0].frame.width / splitView.bounds.width
     }
 
     // MARK: Modus
@@ -100,7 +142,8 @@ final class DocumentContentController: NSSplitViewController {
         guard newMode != mode else { return }
         let line = mode == .preview ? nil : Optional(editor.syncLine())
         mode = newMode
-        ViewMode.lastUsed = newMode
+        // Die Ansicht einer Textdatei soll nicht zur Vorgabe für Markdown-Dokumente werden.
+        if editor.kind == .markdown { ViewMode.lastUsed = newMode }
         apply(newMode, animated: animated)
         if newMode == .split, let line {
             DispatchQueue.main.async { self.preview.scroll(toLine: line) }
@@ -111,7 +154,8 @@ final class DocumentContentController: NSSplitViewController {
     private func apply(_ mode: ViewMode, animated: Bool) {
         let editorCollapsed = mode == .preview
         let previewCollapsed = mode == .editor
-        if animated && view.window?.isVisible == true {
+        // Beim ersten Einblenden gibt es noch keine Breite, zu der animiert werden könnte.
+        if animated && view.window?.isVisible == true && !(mode == .split && needsDividerPosition) {
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.18
                 editorItem.animator().isCollapsed = editorCollapsed
@@ -121,6 +165,7 @@ final class DocumentContentController: NSSplitViewController {
             editorItem.isCollapsed = editorCollapsed
             previewItem.isCollapsed = previewCollapsed
         }
+        if mode == .split && needsDividerPosition { view.needsLayout = true }
         if mode != .editor {
             preview.activate()
             renderNow()
@@ -151,10 +196,11 @@ final class DocumentContentController: NSSplitViewController {
         renderWork?.cancel()
         renderWork = nil
         let text = editor.text
+        let kind = editor.kind
         renderGeneration += 1
         let generation = renderGeneration
         renderQueue.async { [weak self] in
-            let output = MarkdownRenderer.render(text)
+            let output = MarkdownRenderer.render(text, as: kind)
             DispatchQueue.main.async {
                 guard let self, generation == self.renderGeneration else { return }
                 let line = self.mode == .split ? self.editor.syncLine() : nil

@@ -1,7 +1,7 @@
 import AppKit
 import MarkCore
 
-/// Der Markdown-Editor: `NSTextView` (TextKit 1) mit dezenter Syntaxhervorhebung.
+/// Der Editor: `NSTextView` (TextKit 1) mit dezenter Hervorhebung für Markdown und Quelltext.
 final class EditorViewController: NSViewController, NSTextViewDelegate {
     let scrollView = NSScrollView()
     private(set) var textView: MarkTextView!
@@ -33,6 +33,7 @@ final class EditorViewController: NSViewController, NSTextViewDelegate {
         highlighter.fonts = Theme.EditorFonts(size: Self.fontSize(for: zoom))
         let tv = MarkTextView(frame: NSRect(x: 0, y: 0, width: 1100, height: 760), textContainer: container)
         textView = tv
+        tv.allowsMarkdownFormatting = kind.allowsMarkdownFormatting
         storage.delegate = highlighter
 
         tv.minSize = NSSize(width: 0, height: 0)
@@ -99,8 +100,21 @@ final class EditorViewController: NSViewController, NSTextViewDelegate {
         isViewLoaded ? textView.string : (pendingText ?? "")
     }
 
-    func setText(_ text: String) {
+    /// Art des Inhalts; bestimmt die Hervorhebung und ob Markdown-Befehle verfügbar sind.
+    var kind: DocumentKind {
+        get { highlighter.kind }
+        set {
+            guard newValue != highlighter.kind else { return }
+            highlighter.kind = newValue
+            if isViewLoaded { textView.allowsMarkdownFormatting = kind.allowsMarkdownFormatting }
+            rehighlight()
+        }
+    }
+
+    func setText(_ text: String, kind: DocumentKind) {
+        highlighter.kind = kind
         if isViewLoaded {
+            textView.allowsMarkdownFormatting = kind.allowsMarkdownFormatting
             replaceAllText(text)
         } else {
             pendingText = text
@@ -243,4 +257,20 @@ final class EditorViewController: NSViewController, NSTextViewDelegate {
 
 /// Textansicht des Editors. Eigene Klasse, damit später Formatierungsbefehle und Zoom
 /// direkt im Responder-Chain landen.
-final class MarkTextView: NSTextView {}
+final class MarkTextView: NSTextView {
+    /// In Quelltext ergeben `**fett**` und Co. keinen Sinn; die Befehle sind dann ausgegraut.
+    var allowsMarkdownFormatting = true
+
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(applyFormat(_:)) { return allowsMarkdownFormatting && isEditable }
+        return super.validateUserInterfaceItem(item)
+    }
+}
+
+extension DocumentKind {
+    /// Auch in einfachem Text erlaubt: Wer dort formatiert, beginnt Markdown zu schreiben.
+    var allowsMarkdownFormatting: Bool {
+        if case .code = self { return false }
+        return true
+    }
+}

@@ -1,13 +1,15 @@
 import AppKit
+import MarkCore
 
 final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation {
     let content = DocumentContentController()
+    private(set) lazy var root = WindowRootController(content: content)
     var editor: EditorViewController { content.editor }
 
     private var viewModeGroup: NSToolbarItemGroup?
 
     init(document: MarkdownDocument) {
-        let window = NSWindow(
+        let window = MarkWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 760),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
@@ -21,9 +23,8 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
         shouldCascadeWindows = true
         window.delegate = self
 
-        editor.setText(document.text)
-        content.documentURL = document.resourceURL
-        window.contentViewController = content
+        content.show(document)
+        window.contentViewController = root
         // Erst nach dem View Controller setzen, sonst überschreibt dessen Größe den gemerkten Rahmen.
         // Der Split-View-Controller würde das Fenster sonst auf seine Mindestgröße schrumpfen.
         window.setContentSize(NSSize(width: 1100, height: 760))
@@ -62,15 +63,14 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
 
     func reloadFromDocument() {
         guard let document = document as? MarkdownDocument else { return }
-        editor.setText(document.text)
+        editor.setText(document.text, kind: document.kind)
     }
 
     /// Übernimmt ein anderes Dokument in dieses Fenster (Ersatz eines leeren Tabs).
     func adopt(_ newDocument: MarkdownDocument, replacing old: MarkdownDocument) {
         old.removeWindowController(self)
         newDocument.addWindowController(self)
-        editor.setText(newDocument.text)
-        content.documentURL = newDocument.resourceURL
+        content.show(newDocument)
         synchronizeWindowTitleWithDocumentName()
         window?.isDocumentEdited = newDocument.isDocumentEdited
         old.close()
@@ -78,6 +78,15 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
 
     func documentURLDidChange(_ url: URL?) {
         content.documentURL = url
+    }
+
+    func documentKindDidChange(_ kind: DocumentKind) {
+        content.kindDidChange(kind)
+    }
+
+    /// Kommt nach jedem Ereignis: Titel, Bearbeitet-Punkt und Reihenfolge der Tabs nachführen.
+    func windowDidUpdate(_ notification: Notification) {
+        root.sidebar.reloadIfNeeded()
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -137,6 +146,8 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         let paneName = zoomPane == .editor ? "Editor" : "Vorschau"
         switch item.action {
+        case #selector(applyFormat(_:)):
+            return editor.kind.allowsMarkdownFormatting
         case #selector(setViewMode(_:)):
             item.state = item.tag == content.mode.rawValue ? .on : .off
         case #selector(zoomInPane(_:)):

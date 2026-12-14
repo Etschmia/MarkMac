@@ -2,14 +2,34 @@ import AppKit
 import MarkCore
 import UniformTypeIdentifiers
 
-/// Ein Markdown-Dokument. Der Klassenname ist für die `NSDocumentClass` in der Info.plist
-/// fest auf `MarkdownDocument` gesetzt (ohne Modulpräfix).
+/// Ein Markdown- oder Textdokument. Der Klassenname ist für die `NSDocumentClass` in der
+/// Info.plist fest auf `MarkdownDocument` gesetzt (ohne Modulpräfix).
 @objc(MarkdownDocument)
 final class MarkdownDocument: NSDocument {
     static let markdownType = "net.daringfireball.markdown"
+    /// Typ aller übrigen Textdateien, gleich welcher Endung (siehe `MarkDocumentController`).
+    static let plainTextType = "public.plain-text"
 
     /// Inhalt, solange kein Fenster existiert. Mit Fenster ist der Editor maßgeblich.
     var text: String = ""
+
+    /// Markdown, einfacher Text oder Quelltext – nach Dateiname und Inhalt.
+    private(set) var kind: DocumentKind = .markdown
+
+    /// Kodierung der gelesenen Textdatei; Sichern behält sie bei.
+    private var fileEncoding = DecodedText(text: "")
+
+    /// Name der zuletzt gelesenen Datei: bei Duplikaten und wiederhergestellten Entwürfen
+    /// der einzige Hinweis auf die Endung.
+    private var contentsFileName: String?
+
+    private func updateKind(text: String) {
+        let name = fileURL?.lastPathComponent ?? (fileType == Self.plainTextType ? contentsFileName : nil)
+        let new = name.map { DocumentKind.detect(fileName: $0, text: text) } ?? .markdown
+        guard new != kind else { return }
+        kind = new
+        for controller in editorWindowControllers { controller.documentKindDidChange(new) }
+    }
 
     /// Vorgeschlagener Name für importierte, noch ungespeicherte Dokumente.
     var draftName: String?
@@ -33,7 +53,11 @@ final class MarkdownDocument: NSDocument {
     override class var autosavesInPlace: Bool { true }
 
     override var fileURL: URL? {
-        didSet { notifyResourceURLChange() }
+        didSet {
+            notifyResourceURLChange()
+            // Umbenannt oder unter neuem Namen gesichert: `notiz.txt` → `notiz.sql`.
+            if let name = fileURL?.lastPathComponent, name != oldValue?.lastPathComponent { updateKind(text: currentText) }
+        }
     }
 
     private func notifyResourceURLChange() {
@@ -72,15 +96,36 @@ final class MarkdownDocument: NSDocument {
 
     override func data(ofType typeName: String) throws -> Data {
         text = currentText
+        if typeName == Self.plainTextType {
+            if let data = TextDecoding.encode(text, like: fileEncoding) { return data }
+            // Ein neues Zeichen passt nicht in die alte Kodierung.
+            fileEncoding = DecodedText(text: "")
+        }
         return Data(text.utf8)
+    }
+
+    override func read(from url: URL, ofType typeName: String) throws {
+        contentsFileName = url.lastPathComponent
+        try super.read(from: url, ofType: typeName)
     }
 
     override func read(from data: Data, ofType typeName: String) throws {
         if let format = fileURL.flatMap({ ImportFormat(fileExtension: $0.pathExtension) }) {
             text = Importer.markdown(from: data, format: format)
+        } else if typeName == Self.plainTextType {
+            guard !TextDecoding.looksBinary(data) else {
+                throw CocoaError(.fileReadCorruptFile, userInfo: [
+                    NSLocalizedDescriptionKey: "„\(fileURL?.lastPathComponent ?? "Die Datei")“ ist keine Textdatei.",
+                    NSLocalizedRecoverySuggestionErrorKey: "Mark öffnet Markdown, HTML, Textile und alle Arten von reinem Text.",
+                ])
+            }
+            fileEncoding = TextDecoding.decodePreservingEncoding(data)
+            text = fileEncoding.text
+            fileEncoding.text = ""
         } else {
             text = TextDecoding.decode(data)
         }
+        updateKind(text: text)
         // Bei „Zurücksetzen auf" oder externer Änderung den Editor neu befüllen.
         for controller in editorWindowControllers {
             controller.reloadFromDocument()
@@ -89,6 +134,35 @@ final class MarkdownDocument: NSDocument {
 
     override func defaultDraftName() -> String {
         draftName ?? super.defaultDraftName()
+    }
+
+    // MARK: - Dateitypen beim Sichern
+
+    override class func isNativeType(_ type: String) -> Bool {
+        type == markdownType || type == plainTextType
+    }
+
+    override func writableTypes(for saveOperation: NSDocument.SaveOperationType) -> [String] {
+        fileType == Self.plainTextType ? [Self.plainTextType, Self.markdownType] : [Self.markdownType, Self.plainTextType]
+    }
+
+    /// Textdateien behalten ihre Endung (`.sh`, `.sql` …), auch beim Duplizieren und in der Sicherung.
+    override func fileNameExtension(
+        forType typeName: String, saveOperation: NSDocument.SaveOperationType
+    ) -> String? {
+        guard typeName == Self.plainTextType else {
+            return super.fileNameExtension(forType: typeName, saveOperation: saveOperation)
+        }
+        guard fileType == Self.plainTextType, let name = fileURL?.lastPathComponent ?? contentsFileName else { return "txt" }
+        let ext = (name as NSString).pathExtension
+        return ext.isEmpty ? nil : ext
+    }
+
+    /// Im Sichern-Dialog darf man jede Endung eintippen, z. B. `abfrage.sql`.
+    override func prepareSavePanel(_ savePanel: NSSavePanel) -> Bool {
+        savePanel.allowsOtherFileTypes = true
+        savePanel.isExtensionHidden = false
+        return super.prepareSavePanel(savePanel)
     }
 
     private var baseName: String {
@@ -128,8 +202,8 @@ final class MarkdownDocument: NSDocument {
         let renderer = OffscreenRenderer()
         activeRenderer = renderer
         defer { activeRenderer = nil }
-        let body = try await renderer.render(markdown: markdown, documentURL: resourceURL, exportURL: url)
-        let title = HTMLExporter.title(fromMarkdown: markdown, fallback: baseName)
+        let body = try await renderer.render(markdown: markdown, kind: kind, documentURL: resourceURL, exportURL: url)
+        let title = kind == .markdown ? HTMLExporter.title(fromMarkdown: markdown, fallback: baseName) : baseName
         let html = HTMLExporter.document(title: title, body: body, stylesheet: OffscreenRenderer.stylesheet())
         try html.write(to: url, atomically: true, encoding: .utf8)
     }
@@ -144,7 +218,7 @@ final class MarkdownDocument: NSDocument {
             let renderer = OffscreenRenderer()
             activeRenderer = renderer
             do {
-                _ = try await renderer.render(markdown: markdown, documentURL: resourceURL)
+                _ = try await renderer.render(markdown: markdown, kind: kind, documentURL: resourceURL)
             } catch {
                 activeRenderer = nil
                 presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil)

@@ -66,6 +66,7 @@ Das Skript startet die installierte App als eigene Instanz und spielt `Tools/dem
 ## Finder-Integration
 
 - **Markdown** (`.md`, `.markdown`): Mark öffnet und speichert die Datei normal.
+- **Textdateien und Quelltext** (`.txt`, `.log`, `.sh`, `.sql`, `.ts` und jede andere Endung): Mark öffnet und speichert sie unverändert; Endung, Kodierung und Ausführrecht bleiben erhalten (nur wenn neue Zeichen nicht in die alte Kodierung passen, sichert Mark als UTF-8). Enthält die Datei kein Markdown, erscheint nur der Editor. Die Vorschau lässt sich mit ⌘2 oder ⌘3 einblenden. Binärdateien lehnt Mark ab.
 - **HTML** (`.html`, `.htm`) und **Textile** (`.textile`): Mark konvertiert die Datei nach Markdown und öffnet sie als neues, ungespeichertes Dokument. Das Original bleibt unverändert.
   Diese Typen erscheinen nur unter „Öffnen mit". Mark macht sich nicht ungefragt zum Standardprogramm für HTML.
 
@@ -96,7 +97,10 @@ Steht beim Einfügen eines Links eine Adresse in der Zwischenablage, verwendet M
 - **Erscheinungsbild:** Mark folgt dem System (Hell/Dunkel). Unter „Darstellung › Erscheinungsbild" oder in den Einstellungen lässt sich das für Mark fest einstellen.
 - **Zoom:** Editor und Vorschau haben jeweils eine eigene Größe. ⌘+, ⌘− und ⌘0 wirken auf den Bereich, in dem du gerade arbeitest. Auf dem Trackpad geht es auch mit zwei Fingern. Mark merkt sich beide Werte.
 - **Statusleiste:** Unter Editor und Vorschau sitzt je eine schmale Leiste mit Zoom-Regler. Ein Klick auf die Prozentzahl öffnet die gängigen Zoomstufen. „Darstellung › Statusleiste ausblenden" (⌘/) blendet beide Leisten aus.
-- **Tabs:** Eine Datei, die du in einem leeren, unberührten Tab oder Fenster öffnest, ersetzt dieses Dokument, wie in TextEdit. Sonst bekommt sie ein eigenes Fenster bzw. einen eigenen Tab.
+- **Syntaxfarben:** Erkennt Mark die Sprache an Endung, Dateiname oder Shebang, färbt der Editor den Quelltext in denselben zurückhaltenden Farben wie Markdown.
+- **Tabs anordnen:** „Darstellung › Tabs" zeigt die Tabs oben oder in einer Seitenleiste links oder rechts.
+- **Tabs verschieben:** Tabs lassen sich zwischen Mark-Fenstern ziehen, oben wie in der Seitenleiste. Verliert ein Fenster seinen letzten Tab, schließt es sich. Damit auch ein einzelner Tab greifbar ist, zeigen alle Fenster die Tab-Leiste, sobald mehrere offen sind.
+- **Dateien in Tabs:** Eine Datei, die du in einem leeren, unberührten Tab oder Fenster öffnest, ersetzt dieses Dokument, wie in TextEdit. Sonst bekommt sie ein eigenes Fenster bzw. einen eigenen Tab.
 
 ## Deinstallieren
 

@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage(Preferences.Key.appearance) private var appearance = AppearanceSetting.system.rawValue
     @AppStorage(ViewMode.defaultsKey) private var viewMode = ViewMode.split.rawValue
+    @AppStorage(Preferences.Key.tabPlacement) private var tabPlacement = TabPlacement.top.rawValue
     @AppStorage(Preferences.Key.editorZoom) private var editorZoom = 1.0
     @AppStorage(Preferences.Key.previewZoom) private var previewZoom = 1.0
 
@@ -20,6 +21,11 @@ struct SettingsView: View {
                 Picker("Ansicht für neue Fenster", selection: $viewMode) {
                     ForEach(ViewMode.allCases, id: \.rawValue) { mode in
                         Text(mode.title).tag(mode.rawValue)
+                    }
+                }
+                Picker("Tabs", selection: $tabPlacement) {
+                    ForEach(TabPlacement.allCases, id: \.rawValue) { placement in
+                        Text(placement.title).tag(placement.rawValue)
                     }
                 }
             }
