@@ -79,3 +79,55 @@ Bricht jemand beim Beenden den Speicherdialog ab oder läuft Mark nach der Warte
 `build.sh` beendete ein laufendes Mark per AppleScript. Bei ungesicherten Entwürfen zeigt macOS dann „Möchtest du dieses neue Dokument behalten?“. Läuft Mark im Hintergrund, bestätigt macOS diesen Dialog nach wenigen Sekunden selbst mit „Sichern“. Importierte oder neue Entwürfe landeten so ungefragt im zuletzt benutzten Ordner, bei Tests im Projektordner und in `~/Documents`.
 
 **Stand:** Behoben in `52b6de8`. `build.sh` bricht ab, solange Mark läuft, und bittet um Beenden mit ⌘Q; der Nutzer entscheidet im Dialog selbst. `Tools/snapshot.sh` beendet Testinstanzen hart. Geprüft mit einem laufenden Mark samt Importentwurf: Das Skript bricht ab, es entsteht keine Datei.
+
+## Review vom 14. Dezember 2026 zum Commit `de8e1b1`
+
+Geprüft wurde der Unterschied zu `c30d20f`. Alle folgenden Befunde sind offen. `./test.sh` lief mit **144 bestandenen Tests in 18 Testsuiten** durch. Zusätzlich habe ich die Kodierung, die Spracherkennung und das Rendering mit kleinen Eingaben geprüft und die Speicherfreigabe in zwei unsichtbaren AppKit-Testfenstern verglichen. Die Laufzeiten stammen aus dem Release-Build und betreffen jeweils nur die genannte Funktion. Das Ziehen von Tabs und tatsächliche Netzwerkanfragen habe ich nicht interaktiv geprüft.
+
+### Hohe Priorität
+
+#### 12. Schon eine kleine Änderung kann eine UTF-32LE-Datei unlesbar machen
+
+Die UTF-32LE-Kennung `FF FE 00 00` beginnt wie eine UTF-16LE-Kennung. Mark akzeptiert die Datei deshalb ungeprüft als Text und liest das einzelne Zeichen `A` aus `FF FE 00 00 41 00 00 00` als `\0A\0`. Beim Anhängen von `B` schrieb der Encoder nur `42 00` dazu. Die zehn Bytes bilden keine gültige UTF-32-Datei mehr. Mark sollte die längeren Kennungen zuerst prüfen und UTF-32 entweder vollständig unterstützen oder vor der Bearbeitung ablehnen. [Binärprüfung](Sources/MarkCore/TextDecoding.swift#L67) · [Kodierungserkennung](Sources/MarkCore/TextDecoding.swift#L44) · [Sichern](Sources/Mark/MarkdownDocument.swift#L97)
+
+#### 13. Beim Einlesen mit Byte-Order-Mark können Bytes unbemerkt verschwinden
+
+Bei `FF FE 41 00 42` ignorierte Foundation das einzelne Schlussbyte. Nach Lesen und erneuter Ausgabe über `MarkdownDocument` blieben nur `FF FE 41 00`. Auch bei gültigem UTF-8 ging Inhalt verloren. Aus `EF BB BF EF BB BF 41` wurde `EF BB BF 41`, weil Mark die Kennung entfernt und Foundation das anschließende Zeichen U+FEFF ebenfalls überspringt. Der Zweig für Dateien mit Kennung sollte wie der Zweig darunter die Rückkodierung mit den Eingabebytes vergleichen. Bei Abweichungen sollte Mark verlustfrei dekodieren oder das Öffnen mit einer Fehlermeldung abbrechen. [Dekodierung](Sources/MarkCore/TextDecoding.swift#L47) · [Bisherige Testfälle](Tests/MarkCoreTests/CodeSyntaxTests.swift#L216)
+
+#### 14. Ein wiederverwendeter Tab kann externe Bilder aus einer Textdatei in der ausgeblendeten Vorschau laden
+
+Ist ein leerer Tab in geteilter Ansicht offen, setzt `show` zuerst den Text. Der geladene Editor meldet die Änderung und plant damit noch im alten Modus eine Vorschau. Erst danach wechselt Mark zu „Nur Editor“. Der Auftrag läuft nach 120 ms trotzdem. Im Test erkannte Mark eine Logdatei mit `<img src="https://example.org/a.png">` als `.plain`, gab das Element aber unverändert an die HTML-Ausgabe weiter. Die bereits aktive WebView darf das Bild laden. Auch bei bewusst geöffneter Vorschau und beim Druck verschwinden dadurch wörtlich gemeinte HTML-Tags aus dem Text.
+
+Beim Wechsel zu „Nur Editor“ sollte Mark ausstehende Aufträge abbrechen und bereits berechnete Ergebnisse verwerfen. Für reinen Text sollte die Ausgabe HTML-Zeichen maskieren und die Abstände und Zeilenumbrüche erhalten. [Tab übernehmen](Sources/Mark/DocumentWindowController.swift#L70) · [Text einsetzen](Sources/Mark/EditorViewController.swift#L124) · [Reihenfolge](Sources/Mark/DocumentContentController.swift#L56) · [Renderauftrag](Sources/Mark/DocumentContentController.swift#L187) · [Textausgabe](Sources/MarkCore/MarkdownRenderer.swift#L27) · [Bildrichtlinie](Resources/web/preview.html#L8)
+
+### Mittlere Priorität
+
+#### 15. Die Seitenleiste hält geschlossene Dokumentfenster samt Editor im Speicher
+
+Im AppKit-Test wurden Fenster, Inhaltscontroller und Editor nach dem Schließen mit Tabs oben freigegeben. Mit linker Seitenleiste blieben alle drei erhalten, obwohl der Fenstercontroller freigegeben war. Das Fenster hält seinen Inhaltscontroller, dieser die Seitenleiste und die Seitenleiste über `current` und `windows` wieder das eigene Fenster. Schon ein einzelner Tab genügt. Die Seitenleiste sollte Fenster nur schwach referenzieren oder sie bei Bedarf über die Tab-Gruppe auflösen. Beim Ausblenden und Schließen sollte sie auch gespeicherte Verweise auf andere Tabs freigeben. [Fensterinhalt](Sources/Mark/DocumentWindowController.swift#L27) · [Seitenleiste](Sources/Mark/WindowRootController.swift#L7) · [Fensterreferenzen](Sources/Mark/TabSidebar.swift#L21) · [Aktualisierung](Sources/Mark/TabSidebar.swift#L90)
+
+#### 16. Die Markdown-Erkennung kann das Öffnen kleiner Logdateien für Sekunden blockieren
+
+Für eine einzelne Zeile mit 4.000, 8.000 und 16.000 öffnenden eckigen Klammern benötigte `DocumentKind.detect` bei einer `.log`-Datei rund 0,12, 0,46 und 1,85 Sekunden. Der reguläre Ausdruck für Links sucht ab jeder öffnenden Klammer erneut bis zum Zeilenende nach einer schließenden. Die Laufzeit wächst quadratisch, obwohl das Dokument noch weit unter der Stichprobengrenze von 100.000 Zeichen liegt. Eine lineare Suche nach `](` mit anschließender Prüfung der Kandidaten würde diese wiederholten Durchläufe vermeiden. [Erkennung beim Öffnen](Sources/Mark/MarkdownDocument.swift#L26) · [Linkprüfung](Sources/MarkCore/DocumentKind.swift#L54) · [Suchmuster](Sources/MarkCore/DocumentKind.swift#L75)
+
+#### 17. Unvollständige Shell-Variablen bremsen jeden Tastendruck aus
+
+Eine Zeile aus wiederholten `${` ohne schließende Klammer benötigte in `CodeSyntax.tokens` bei 32.000, 64.000 und 128.000 Zeichen rund 0,14, 0,56 und 2,15 Sekunden. Für jede begonnene Variable durchsucht `variableEnd` den gesamten Zeilenrest erneut. Das Suchbudget für Zeichenketten greift hier nicht. Der Editor analysiert bei jeder Änderung synchron die ganze Datei, auch wenn man in einer anderen Zeile tippt. Die Klammerpaare sollten pro Zeile einmal ermittelt oder alle Suchläufe zusammen begrenzt werden. [Variablenende](Sources/MarkCore/CodeSyntax.swift#L270) · [Aufruf im Tokenizer](Sources/MarkCore/CodeSyntax.swift#L378) · [Bearbeitung im Editor](Sources/Mark/EditorHighlighter.swift#L87)
+
+#### 18. Binärdaten hinter den ersten 8 KiB gelangen in den Editor
+
+Bei 8.192 ASCII-Zeichen gefolgt von 10.000 Nullbytes lieferte `looksBinary` im Test `false`. Der gesamte Inhalt lässt sich als UTF-8 dekodieren, sodass auch die nächste Stufe ihn akzeptiert. Damit kann Mark eine Datei mit Textkopf und binärem Anhang zur Bearbeitung und automatischen Sicherung öffnen. Für Dateien ohne Mehrbyte-Kennung sollte Mark die ohnehin vollständig eingelesenen Daten auf Nullbytes prüfen. Bei einer UTF-16-Kennung sollte es zuerst die Kodierung validieren und anschließend den dekodierten Text prüfen. [Öffnen beliebiger Endungen](Sources/Mark/MarkDocumentController.swift#L10) · [Stichprobe](Sources/MarkCore/TextDecoding.swift#L67) · [Einlesen](Sources/Mark/MarkdownDocument.swift#L115)
+
+#### 19. Die Quelltextvorschau speichert bis zu 500 vollständige Dokumentstände
+
+Mark rendert eine Quelltextdatei als einen einzigen Codeblock. Der vorhandene Cache in `highlightCode` hält für jede geänderte Fassung den gesamten Text im Schlüssel und das eingefärbte HTML als Wert. Bei offener Vorschau und kurzen Schreibpausen erzeugt jede Aktualisierung einen neuen Eintrag. Bei 500 Fassungen einer 1 MB großen ASCII-Datei enthalten allein die Schlüssel rund 500 Millionen Zeichen. Das HTML kommt hinzu. Für `pre.source` sollte die Vorschau höchstens den letzten Stand behalten oder die Cachegröße in Bytes begrenzen. [Gesamter Quelltext als Block](Sources/MarkCore/MarkdownRenderer.swift#L42) · [Cache der Vorschau](Resources/web/preview.js#L41)
+
+### Niedrige Priorität
+
+#### 20. Windows-Zeilenenden verschieben den Endanker der Quelltextvorschau
+
+Für `a\r\nb\r\n` erzeugte der Renderer `data-sourcepos="1:1-3:1"`, für denselben Text mit LF dagegen `1:1-2:1`. Swift behandelt CRLF als ein gemeinsames Zeichen, sodass `hasSuffix("\n")` den letzten Umbruch übersieht. Die Vorschau verteilt den Bildlauf damit auf eine zusätzliche Zeile. Der Renderer sollte den letzten Umbruch anhand der UTF-16-Einheiten prüfen und LF und CRLF gleich behandeln. [Zeilenzahl](Sources/MarkCore/MarkdownRenderer.swift#L40) · [Endanker](Resources/web/preview.js#L175)
+
+#### 21. Das erste Ziel eines Makefiles erhält keine Syntaxfarbe
+
+Bei `all: main.o` in Zeile 1 lieferte der Tokenizer keine Tokens. Nach einer vorangestellten Leerzeile erkannte er `all` als Schlüssel. `makeTarget()` läuft erst nach einem Zeilenumbruch. Die Prüfung sollte auch am Dateianfang erfolgen. Der vorhandene Test beginnt mit einer Variablenzuweisung und deckt diesen Fall daher nicht ab. [Zeilenanfang](Sources/MarkCore/CodeSyntax.swift#L349) · [Makefile-Test](Tests/MarkCoreTests/CodeSyntaxTests.swift#L119)
