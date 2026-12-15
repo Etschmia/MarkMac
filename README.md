@@ -101,6 +101,7 @@ Steht beim Einfügen eines Links eine Adresse in der Zwischenablage, verwendet M
 - **Tabs anordnen:** „Darstellung › Tabs" zeigt die Tabs oben oder in einer Seitenleiste links oder rechts.
 - **Tabs verschieben:** Tabs lassen sich zwischen Mark-Fenstern ziehen, oben wie in der Seitenleiste. Verliert ein Fenster seinen letzten Tab, schließt es sich. Damit auch ein einzelner Tab greifbar ist, zeigen alle Fenster die Tab-Leiste, sobald mehrere offen sind.
 - **Dateien in Tabs:** Eine Datei, die du in einem leeren, unberührten Tab oder Fenster öffnest, ersetzt dieses Dokument, wie in TextEdit. Sonst bekommt sie ein eigenes Fenster bzw. einen eigenen Tab.
+- **Weiter, wo du aufgehört hast:** Beim Beenden merkt sich Mark alle Fenster und Tabs samt ungesicherten Entwürfen und öffnet sie beim nächsten Start wieder, auch die Anordnung der Tabs. Mit „Beenden und alle Fenster schließen" (⌥⌘Q) startet Mark das nächste Mal leer.
 
 ## Deinstallieren
 
