@@ -143,6 +143,19 @@ final class MarkdownDocument: NSDocument {
         draftName ?? super.defaultDraftName()
     }
 
+    // MARK: - Bearbeitet-Punkt
+
+    override func updateChangeCount(_ change: NSDocument.ChangeType) {
+        super.updateChangeCount(change)
+        TabCoordinator.shared.editedStateDidChange()
+    }
+
+    /// Nach dem (auch automatischen) Sichern; dazu gehört nicht unbedingt ein Ereignis im Fenster.
+    override func updateChangeCount(withToken changeCountToken: Any, for saveOperation: NSDocument.SaveOperationType) {
+        super.updateChangeCount(withToken: changeCountToken, for: saveOperation)
+        TabCoordinator.shared.editedStateDidChange()
+    }
+
     // MARK: - Dateitypen beim Sichern
 
     override class func isNativeType(_ type: String) -> Bool {

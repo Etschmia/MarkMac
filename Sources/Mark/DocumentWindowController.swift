@@ -75,7 +75,7 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
         newDocument.addWindowController(self)
         content.show(newDocument)
         synchronizeWindowTitleWithDocumentName()
-        window?.isDocumentEdited = newDocument.isDocumentEdited
+        updateEditedMark()
         old.close()
     }
 
@@ -89,7 +89,17 @@ final class DocumentWindowController: NSWindowController, NSWindowDelegate, NSTo
 
     /// Kommt nach jedem Ereignis: Titel, Bearbeitet-Punkt und Reihenfolge der Tabs nachführen.
     func windowDidUpdate(_ notification: Notification) {
+        updateEditedMark()
+    }
+
+    /// Punkt am Tab, solange das Dokument ungesicherte Änderungen hat: in der Seitenleiste und in der
+    /// Tab-Leiste oben. „Bearbeitet“ im Fenstertitel pflegt AppKit selbst. Wird sehr oft aufgerufen.
+    func updateEditedMark() {
         root.sidebar.reloadIfNeeded()
+        guard let tab = window?.tab else { return }
+        let isEdited = (document as? NSDocument)?.isDocumentEdited ?? false
+        guard isEdited != (tab.accessoryView != nil) else { return }
+        tab.accessoryView = isEdited ? EditedDot() : nil
     }
 
     func windowDidBecomeKey(_ notification: Notification) {

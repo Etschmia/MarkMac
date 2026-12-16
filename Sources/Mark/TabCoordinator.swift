@@ -115,8 +115,15 @@ final class TabCoordinator: NSObject {
 
     private func update() {
         updateTabBars()
-        for controller in Self.controllers { controller.root.sidebar.reloadIfNeeded() }
+        for controller in Self.controllers { controller.updateEditedMark() }
         refreshDragRegion()
+    }
+
+    /// Ein Dokument wurde geändert oder gesichert: den Bearbeitet-Punkt an allen Tabs nachführen.
+    func editedStateDidChange() {
+        DispatchQueue.main.async {
+            for controller in Self.controllers { controller.updateEditedMark() }
+        }
     }
 
     /// Wandert ein Tab in ein anderes Fenster, hält AppKit die Tab-Leiste dort weiter für

@@ -186,7 +186,7 @@ enum DiagnosticSnapshot {
         report += "\nFenster:\n"
         for (i, window) in NSApp.windows.enumerated() where window.isVisible {
             let tabs = window.tabbedWindows?.count ?? 1
-            report += "- [\(i)] \(window.title) | Rahmen: \(window.frame) | Tabs: \(tabs) | key: \(window.isKeyWindow)\n"
+            report += "- [\(i)] \(window.title) | Rahmen: \(window.frame) | Tabs: \(tabs) | key: \(window.isKeyWindow) | bearbeitet: Fenster \(window.isDocumentEdited), Dokument \((window.windowController?.document as? NSDocument)?.isDocumentEdited ?? false)\n"
             if let image = snapshot(window) {
                 let file = dir.appendingPathComponent("window-\(i).png")
                 try? image.write(to: file)

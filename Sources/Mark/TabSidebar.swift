@@ -99,9 +99,11 @@ final class TabSidebarController: NSViewController, NSTableViewDataSource, NSTab
         // AppKit nimmt das Fenster dann nicht mehr von selbst als Tab in ein bestehendes auf.
         let newWindows = own.tabbedWindows ?? [own]
         let newEntries = newWindows.map {
-            Entry(window: ObjectIdentifier($0), title: $0.title,
-                  path: (($0.windowController?.document as? NSDocument)?.fileURL?.path as NSString?)?.abbreviatingWithTildeInPath,
-                  isEdited: $0.isDocumentEdited)
+            let document = $0.windowController?.document as? NSDocument
+            // Nicht `NSWindow.isDocumentEdited`: Das setzt AppKit bei automatischem Sichern nicht.
+            return Entry(window: ObjectIdentifier($0), title: $0.title,
+                         path: (document?.fileURL?.path as NSString?)?.abbreviatingWithTildeInPath,
+                         isEdited: document?.isDocumentEdited ?? false)
         }
         // Die eigene Seitenleiste ist nur zu sehen, wenn das eigene Fenster der aktive Tab ist.
         let newCurrent = window ?? own
@@ -132,7 +134,12 @@ final class TabSidebarController: NSViewController, NSTableViewDataSource, NSTab
 
     private func close(_ window: NSWindow) {
         // Eine Rückfrage zu ungesicherten Änderungen braucht das sichtbare Fenster.
-        if window.isDocumentEdited { TabCoordinator.shared.select(window) }
+        // Entwürfe fragen immer nach, Dateien sichert macOS still – außer in den Systemeinstellungen
+        // ist eingeschaltet, dass beim Schließen gefragt wird.
+        if let document = window.windowController?.document as? NSDocument, document.isDocumentEdited,
+           document.fileURL == nil || UserDefaults.standard.bool(forKey: "NSCloseAlwaysConfirmsChanges") {
+            TabCoordinator.shared.select(window)
+        }
         window.performClose(nil)
     }
 
@@ -258,10 +265,21 @@ private final class SidebarRowView: NSTableRowView {
     override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
 }
 
+/// Der Punkt, mit dem macOS ungesicherte Änderungen kennzeichnet.
+final class EditedDot: NSTextField {
+    convenience init() {
+        self.init(labelWithString: "●")
+        font = .systemFont(ofSize: 10)
+        textColor = .secondaryLabelColor
+        toolTip = "Bearbeitet"
+        setAccessibilityLabel("Bearbeitet")
+    }
+}
+
 private final class SidebarTabCell: NSTableCellView {
     private let label = NSTextField(labelWithString: "")
     private let closeButton = NSButton()
-    private let editedDot = NSTextField(labelWithString: "●")
+    private let editedDot = EditedDot()
     private var onClose: (() -> Void)?
     private var isHovered = false { didSet { updateButtons() } }
     private var isEdited = false
@@ -280,10 +298,6 @@ private final class SidebarTabCell: NSTableCellView {
         closeButton.toolTip = "Tab schließen"
         closeButton.target = self
         closeButton.action = #selector(closeClicked)
-
-        editedDot.font = .systemFont(ofSize: 7)
-        editedDot.textColor = Theme.color(.muted)
-        editedDot.setAccessibilityLabel("Bearbeitet")
 
         for view in [label, closeButton, editedDot] {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -308,7 +322,7 @@ private final class SidebarTabCell: NSTableCellView {
 
     func configure(title: String, path: String?, isEdited: Bool, onClose: @escaping () -> Void) {
         label.stringValue = title
-        toolTip = path ?? title
+        toolTip = (path ?? title) + (isEdited ? " – Bearbeitet" : "")
         self.isEdited = isEdited
         self.onClose = onClose
         updateButtons()
